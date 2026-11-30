@@ -1,5 +1,7 @@
-"""Download MNIST, Fashion-MNIST, CIFAR-10, CIFAR-100 and Multi30k (English-German
-translation) into --data-dir, once, with internet, and check that ImageNet60 is in place.
+"""Download MNIST, Fashion-MNIST, CIFAR-10, CIFAR-100, Multi30k and IWSLT 2014
+German-English (translation), AG News (text classification) and WikiText-2
+(language modeling) into --data-dir, once, with internet, and check that
+ImageNet60 is in place.
 
 Run this on a node that HAS internet (e.g. a PACE login node) before submitting
 an offline GPU job. The training runs can then use --no-download and read the
@@ -15,7 +17,10 @@ from pathlib import Path
 
 from torchvision import datasets
 
+from common.agnews_data import AGNEWS_SIZES, download_agnews
+from common.iwslt_data import IWSLT14_SIZES, download_iwslt14
 from common.text_data import MULTI30K_SIZES, download_multi30k
+from common.wikitext_data import WIKITEXT2_SIZES, download_wikitext2
 
 
 def main() -> None:
@@ -30,6 +35,12 @@ def main() -> None:
 
     root = download_multi30k(args.data_dir)
     print(f"[ok] Multi30k ready in {root}/ (pairs: {MULTI30K_SIZES})")
+    root = download_iwslt14(args.data_dir)
+    print(f"[ok] IWSLT 2014 German-English ready in {root}/ (pairs: {IWSLT14_SIZES})")
+    root = download_agnews(args.data_dir)
+    print(f"[ok] AG News ready in {root}/ (articles: {AGNEWS_SIZES})")
+    root = download_wikitext2(args.data_dir)
+    print(f"[ok] WikiText-2 ready in {root}/ (tokens: {WIKITEXT2_SIZES})")
 
     base = Path(args.data_dir) / "imagenet60"
     test_split = "test" if (base / "test").is_dir() else "val"
