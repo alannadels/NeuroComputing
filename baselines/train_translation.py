@@ -1,14 +1,21 @@
-"""Train the encoder-decoder Transformer on Multi30k (English -> German by default).
+"""Train the encoder-decoder Transformer on Multi30k or IWSLT 2014.
 
-    python train_translation.py --epochs 20 --no-download
+    python train_translation.py --dataset multi30k --epochs 20 --no-download
+    python train_translation.py --dataset iwslt14 --epochs 20 --no-download
+
+Default directions: Multi30k English -> German (word-level vocabulary, tokens
+seen at least twice), IWSLT 2014 German -> English (joint byte pair encoding,
+10,000 merges, every subword kept). --src-lang, --tgt-lang and --min-freq
+override these.
 
 Recipe: Adam (betas 0.9/0.98), linear warmup then inverse square root decay,
 label smoothing 0.1, gradient clipping 1.0. The checkpoint with the lowest
 validation loss is kept, reloaded, and used for greedy decoding on the test
-split. BLEU is tokenized and lowercased (see common/text_data.py); it uses
+split. BLEU is tokenized and lowercased, on words (subword markers removed for
+IWSLT 2014; see common/text_data.py and common/iwslt_data.py); it uses
 sacrebleu when installed and a built-in corpus BLEU-4 otherwise.
 
-Writes results/multi30k/seq2seq_transformer/<tag>/{config.json, results.json,
+Writes results/<dataset>/seq2seq_transformer/<tag>/{config.json, results.json,
 best.pt, samples.txt}.
 """
 from __future__ import annotations
@@ -24,17 +31,26 @@ from pathlib import Path
 import torch
 from torch import nn
 
+from common.iwslt_data import build_iwslt14_loaders
 from common.text_data import PAD_ID, build_multi30k_loaders
 from models.seq2seq_transformer import Seq2SeqTransformer
+
+
+DATASET_DEFAULTS = {
+    "multi30k": {"src_lang": "en", "tgt_lang": "de", "min_freq": 2},
+    "iwslt14": {"src_lang": "de", "tgt_lang": "en", "min_freq": 1},
+}
 
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--data-dir", default="data")
     p.add_argument("--no-download", action="store_true")
-    p.add_argument("--src-lang", default="en")
-    p.add_argument("--tgt-lang", default="de")
-    p.add_argument("--min-freq", type=int, default=2)
+    p.add_argument("--dataset", choices=sorted(DATASET_DEFAULTS), default="multi30k")
+    p.add_argument("--src-lang", default=None, help="default: en for multi30k, de for iwslt14")
+    p.add_argument("--tgt-lang", default=None, help="default: de for multi30k, en for iwslt14")
+    p.add_argument("--min-freq", type=int, default=None, help="default: 2 for multi30k, 1 for iwslt14")
+    p.add_argument("--bpe-merges", type=int, default=10000, help="iwslt14 only")
     p.add_argument("--max-len", type=int, default=None, help="cap training sequence length")
     p.add_argument("--epochs", type=int, default=20)
     p.add_argument("--max-steps", type=int, default=None, help="stop early after this many steps (smoke tests)")
@@ -54,7 +70,11 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--num-workers", type=int, default=2)
     p.add_argument("--results-dir", default="results")
     p.add_argument("--tag", default=None, help="run folder name (default: timestamp + seed)")
-    return p.parse_args()
+    args = p.parse_args()
+    for k, v in DATASET_DEFAULTS[args.dataset].items():
+        if getattr(args, k) is None:
+            setattr(args, k, v)
+    return args
 
 
 def seed_everything(seed: int) -> None:
@@ -122,15 +142,15 @@ def run_epoch(model, loader, loss_fn, device, optimizer=None, scheduler=None, cl
 
 
 @torch.no_grad()
-def translate(model, loader, tgt_vocab, device) -> list[str]:
-    """Greedy translations in dataset order, as space-joined tokens."""
+def translate(model, loader, device) -> list[str]:
+    """Greedy translations in dataset order, in the same text space as dataset.references()."""
     model.eval()
     hyps = [""] * len(loader.dataset)
     for batch in loader:
         b = to_device(batch, device)
         out = model.greedy_decode(b["src"], b["src_pad_mask"])
         for i, ids in zip(batch["index"].tolist(), out.cpu()):
-            hyps[i] = " ".join(tgt_vocab.decode(ids))
+            hyps[i] = loader.dataset.decode_target(ids)
     return hyps
 
 
@@ -139,14 +159,17 @@ def main() -> None:
     seed_everything(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     tag = args.tag or f"{time.strftime('%Y%m%d-%H%M%S')}_seed{args.seed}"
-    run_dir = Path(args.results_dir) / "multi30k" / "seq2seq_transformer" / tag
+    run_dir = Path(args.results_dir) / args.dataset / "seq2seq_transformer" / tag
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    loaders, vocabs = build_multi30k_loaders(
-        args.data_dir, args.batch_size, args.eval_batch_size, args.seed,
-        num_workers=args.num_workers, pin_memory=device.type == "cuda", download=not args.no_download,
-        src_lang=args.src_lang, tgt_lang=args.tgt_lang, min_freq=args.min_freq, max_len=args.max_len,
-    )
+    common = dict(num_workers=args.num_workers, pin_memory=device.type == "cuda", download=not args.no_download,
+                  src_lang=args.src_lang, tgt_lang=args.tgt_lang, min_freq=args.min_freq, max_len=args.max_len)
+    if args.dataset == "iwslt14":
+        loaders, vocabs = build_iwslt14_loaders(args.data_dir, args.batch_size, args.eval_batch_size, args.seed,
+                                                bpe_merges=args.bpe_merges, **common)
+    else:
+        loaders, vocabs = build_multi30k_loaders(args.data_dir, args.batch_size, args.eval_batch_size, args.seed,
+                                                 **common)
     model = Seq2SeqTransformer(
         len(vocabs["src"]), len(vocabs["tgt"]), dim=args.dim, heads=args.heads,
         enc_layers=args.enc_layers, dec_layers=args.dec_layers, ff_dim=args.ff_dim, dropout=args.dropout,
@@ -187,7 +210,7 @@ def main() -> None:
     model.load_state_dict(torch.load(run_dir / "best.pt", map_location=device))
     te_loss, te_acc, _ = run_epoch(model, loaders["test"], eval_loss_fn, device)
     test_ds = loaders["test"].dataset
-    hyps = translate(model, loaders["test"], vocabs["tgt"], device)
+    hyps = translate(model, loaders["test"], device)
     refs = test_ds.references()
     bleu = corpus_bleu(hyps, refs)
 
@@ -197,8 +220,9 @@ def main() -> None:
     results = {
         "best_epoch": best_epoch, "best_val_loss": best_val, "test_loss": te_loss,
         "test_perplexity": math.exp(te_loss), "test_token_accuracy": te_acc, "test_bleu": bleu,
-        "bleu_note": "tokenized, lowercased, greedy decoding", "train_time_s": train_time,
-        "steps": step, "history": history,
+        "bleu_note": "tokenized, lowercased, word level, greedy decoding"
+                     + (" (subword markers removed)" if args.dataset == "iwslt14" else ""),
+        "train_time_s": train_time, "steps": step, "history": history,
     }
     (run_dir / "results.json").write_text(json.dumps(results, indent=2))
     print(f"best epoch {best_epoch} | test loss {te_loss:.3f} perplexity {math.exp(te_loss):.1f} "

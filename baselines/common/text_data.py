@@ -116,16 +116,26 @@ class Vocab:
         return out
 
 
+def join_tokens(tokens: list[str]) -> str:
+    return " ".join(tokens)
+
+
 class TranslationDataset(Dataset):
-    """Pre-tokenized (source ids, target ids) pairs; raw sentences kept in `.pairs` for BLEU."""
+    """Pre-tokenized (source ids, target ids) pairs; raw sentences kept in `.pairs` for BLEU.
+
+    `tokenizer` maps a raw sentence to model tokens and `detokenize` maps model tokens back to the
+    text BLEU is scored on. The defaults are the word-level Multi30k setup; IWSLT 2014 passes a
+    byte pair encoding tokenizer and a detokenizer that removes the subword markers.
+    """
 
     def __init__(self, pairs: list[tuple[str, str]], src_vocab: Vocab, tgt_vocab: Vocab,
-                 max_len: int | None = None):
+                 max_len: int | None = None, tokenizer=tokenize, detokenize=join_tokens):
         self.pairs = pairs
         self.src_vocab, self.tgt_vocab = src_vocab, tgt_vocab
+        self.tokenizer, self.detokenize = tokenizer, detokenize
         self.examples = []
         for src, tgt in pairs:
-            s, t = src_vocab.encode(tokenize(src)), tgt_vocab.encode(tokenize(tgt))
+            s, t = src_vocab.encode(tokenizer(src)), tgt_vocab.encode(tokenizer(tgt))
             if max_len is not None:  # leave room for <eos>/<bos> so batches never exceed max_len
                 s, t = s[:max_len - 1], t[:max_len - 1]
             self.examples.append((torch.tensor(s, dtype=torch.long), torch.tensor(t, dtype=torch.long)))
@@ -137,14 +147,18 @@ class TranslationDataset(Dataset):
         src, tgt = self.examples[i]
         return src, tgt, i
 
+    def decode_target(self, ids) -> str:
+        """Target ids -> the text BLEU is scored on (same space as `references()`)."""
+        return self.detokenize(self.tgt_vocab.decode(ids))
+
     def references(self) -> list[str]:
-        """Target sentences in the model's own token space (lowercased, punctuation and hyphens split).
+        """Target sentences in the model's own token space (for Multi30k: lowercased, punctuation split).
 
         Score with sacrebleu.corpus_bleu(hyps, [refs], tokenize="none"), where each hypothesis is
-        " ".join(tgt_vocab.decode(ids)). Raw references would be deflated by casing, since the
-        model only ever produces lowercase tokens.
+        decode_target(ids). Raw references would be deflated by casing, since the model only ever
+        produces lowercase tokens.
         """
-        return [" ".join(tokenize(t)) for _, t in self.pairs]
+        return [self.detokenize(self.tokenizer(t)) for _, t in self.pairs]
 
 
 def _pad(seqs: list[torch.Tensor]) -> torch.Tensor:
