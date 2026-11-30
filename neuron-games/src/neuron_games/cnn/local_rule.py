@@ -35,6 +35,14 @@ Feedback learning (`feedback`):
   (Kolen & Pollack 1994; Akrout et al. 2019). Same as random_feedback.py.
 - "random": B fixed (feedback alignment).
 
+`b_init` sets B at the start: "random" (uniform, PyTorch's init scale) or
+"sign" (the same random sizes with W's signs at init; sign-concordant
+feedback, Liao, Leibo & Poggio 2016). It only changes the starting B.
+- "symmetric": B = W at all times (B is set to W after every step). A
+  diagnostic control, not biologically plausible: with it our signal is
+  backprop's, so any remaining difference from the true gradient comes from
+  something else (e.g. surprise gating's handling of BatchNorm).
+
 Energy term: mu * sum over ReLU layers of mean(activation), the activity
 analogue of the spike cost; its derivative mu / numel enters at each ReLU
 output. No autograd anywhere: callers run this inside guard.forbid_autograd().
@@ -46,6 +54,25 @@ weights; the rest cause no plasticity this step. The kept rows are gathered
 into a smaller batch, so the feedback pass and the weight updates cost
 proportionally less. BatchNorm keeps the full-batch statistics of the forward
 pass (no second forward is needed).
+
+`gate_norm` sets what the kept errors are averaged over:
+- "kept" (default): divide by the number of kept samples, so a gated step is
+  as large as an ungated one (the update is the mean over the learners).
+- "full": divide by the full batch size; the samples that did not learn count
+  as zero error. A gated step shrinks in proportion to `keep`. This matches a
+  three-factor rule, where each event changes the weights by its own surprise
+  and unsurprising events contribute nothing.
+
+`gate_bn` sets BatchNorm's backward for the kept rows:
+- "kept" (default): PyTorch's batch-norm backward on the kept rows alone. It
+  subtracts the averages of the signal over the kept rows, although the
+  forward normalized with the whole batch: at keep = 0.3 it subtracts about
+  n / k = 3.4x too much.
+- "full": the batch-norm backward formula (Ioffe & Szegedy 2015) with the
+  unkept rows' signal set to zero: sums over the kept rows, divided by the
+  full batch size. Exact for the kept rows (the test checks it against
+  autograd). The unkept rows' own signal, which their batch statistics would
+  also receive, is still dropped; that is what saves their backward work.
 """
 from __future__ import annotations
 
@@ -94,6 +121,25 @@ def maxpool_route(sig: torch.Tensor, idx: torch.Tensor, in_hw) -> torch.Tensor:
     return out.view(n, c, h, w)
 
 
+def bn_backward_rows(dy: torch.Tensor, x: torch.Tensor, mean: torch.Tensor, invstd: torch.Tensor,
+                     gamma, n_full: int):
+    """BatchNorm backward for a subset of the batch's rows, with the other rows'
+    signal zero: (dx for these rows, dgamma, dbeta). mean / invstd are the
+    full-batch statistics of the forward; averages divide by the full count."""
+    dims = (0,) if x.dim() == 2 else (0, 2, 3)
+    shape = (1, -1) if x.dim() == 2 else (1, -1, 1, 1)
+    count = n_full * (1 if x.dim() == 2 else x.shape[2] * x.shape[3])
+    istd = invstd.view(shape)
+    xhat = (x - mean.view(shape)) * istd
+    dbeta = dy.sum(dims)
+    dgamma = (dy * xhat).sum(dims)
+    g = gamma.view(shape) if gamma is not None else 1.0
+    dxhat = dy * g
+    dx = istd * (dxhat - (dxhat.sum(dims) / count).view(shape)
+                 - xhat * ((dxhat * xhat).sum(dims) / count).view(shape))
+    return dx, dgamma, dbeta
+
+
 def conv_feedback(sig: torch.Tensor, B: torch.Tensor, m: nn.Conv2d, in_shape) -> torch.Tensor:
     """Signal for the layer below: transposed conv of sig with feedback kernel B."""
     h_in, w_in = in_shape[-2:]
@@ -110,10 +156,12 @@ def conv_feedback(sig: torch.Tensor, B: torch.Tensor, m: nn.Conv2d, in_shape) ->
 class LocalRule:
     def __init__(self, net: nn.Sequential, path: str = "layerwise",
                  feedback: str = "kolen_pollack", decay: float = 1e-4, mu: float = 0.0,
-                 seed: int = 0, scale: float = 1.0, trainable: str = "all"):
+                 seed: int = 0, scale: float = 1.0, trainable: str = "all", b_init: str = "random"):
+        if b_init not in ("random", "sign"):
+            raise ValueError(f"unknown b_init {b_init!r}")
         if path not in ("layerwise", "direct"):
             raise ValueError(f"unknown path {path!r}")
-        if feedback not in ("kolen_pollack", "random"):
+        if feedback not in ("kolen_pollack", "random", "symmetric"):
             raise ValueError(f"unknown feedback {feedback!r}")
         if trainable not in ("all", "fc"):
             raise ValueError(f"unknown trainable {trainable!r}")
@@ -133,7 +181,16 @@ class LocalRule:
         for i in self.weighted[1:]:
             w = self.mods[i].weight
             b = (torch.rand(w.shape, generator=self.gen) * 2.0 - 1.0) * (scale * _bound(w))
-            self.B[i] = b.to(device=w.device, dtype=w.dtype)
+            b = b.to(device=w.device, dtype=w.dtype)
+            if b_init == "sign":
+                # Same random sizes, but each entry takes the sign of W's entry at init
+                # (sign-concordant feedback, Liao, Leibo & Poggio 2016). Only at init;
+                # afterwards B learns by Kolen-Pollack as usual.
+                b = b.abs() * torch.sign(w.detach())
+            self.B[i] = b
+            if feedback == "symmetric":
+                self.B[i] = w.detach().clone()
+        self.mark = None                         # telemetry: called after each layer of the backward
         self.D: dict[int, torch.Tensor] = {}     # direct path, created on first use
         self.device, self.dtype = w0.device, w0.dtype
 
@@ -216,7 +273,8 @@ class LocalRule:
 
     @torch.no_grad()
     def compute_grads(self, logits: torch.Tensor, saved: list, targets: torch.Tensor,
-                      activity=None, keep: float = 1.0) -> dict:
+                      activity=None, keep: float = 1.0, gate_norm: str = "kept",
+                      gate_bn: str = "kept") -> dict:
         """Fill .grad of every trainable parameter. Frees each saved item once used.
 
         BatchNorm's local update (dgamma, dbeta, and the signal through it, from
@@ -234,7 +292,9 @@ class LocalRule:
             k = max(1, int(round(keep * n)))
             sel = err.norm(dim=1).topk(k).indices
             err = err[sel]
-        e = err / err.shape[0]                                   # dCE/dlogits (mean over learners)
+        if gate_norm not in ("kept", "full") or gate_bn not in ("kept", "full"):
+            raise ValueError(f"unknown gate_norm {gate_norm!r} / gate_bn {gate_bn!r}")
+        e = err / (n if gate_norm == "full" else err.shape[0])   # dCE/dlogits
         for p in self.net.parameters():
             p.grad = None
 
@@ -251,7 +311,10 @@ class LocalRule:
             if isinstance(m, nn.ReLU):
                 if self.mu:
                     sig = sig + self.mu / s.numel()
-                sig = sig * s
+                if s.dtype == torch.bool:
+                    sig = sig * s
+                else:                          # saved ReLU output: pass where it is > 0
+                    sig = torch.ops.aten.threshold_backward(sig, s, 0)
             elif isinstance(m, nn.Linear):
                 m.weight.grad = sig.t() @ s
                 if m.bias is not None:
@@ -264,9 +327,13 @@ class LocalRule:
                 sig = conv_feedback(sig, self.B[i], m, s.shape) if self._b_used(i) else None
             elif isinstance(m, _BN):
                 x, mean, invstd = s
-                g_in, g_w, g_b = torch.ops.aten.native_batch_norm_backward(
-                    sig, x, m.weight, m.running_mean, m.running_var, mean, invstd, True, m.eps,
-                    [True, m.affine, m.affine])
+                if sel is not None and gate_bn == "full":
+                    g_in, g_w, g_b = bn_backward_rows(sig, x, mean, invstd,
+                                                      m.weight if m.affine else None, n)
+                else:
+                    g_in, g_w, g_b = torch.ops.aten.native_batch_norm_backward(
+                        sig, x, m.weight, m.running_mean, m.running_var, mean, invstd, True, m.eps,
+                        [True, m.affine, m.affine])
                 if m.affine:
                     m.weight.grad, m.bias.grad = g_w, g_b
                 sig = g_in
@@ -275,31 +342,49 @@ class LocalRule:
                 sig = maxpool_route(sig, idx, size)
             elif isinstance(m, nn.Flatten):
                 sig = sig.view(s)
+            if self.mark is not None:
+                self.mark("bwd." + type(m).__name__)
         energy = self.mu * float(activity) if activity is not None else 0.0
         return {"loss": loss, "energy": energy, "logits": logits,
-                "kept": n if sel is None else len(sel)}
+                "kept": n if sel is None else len(sel), "sel": sel}
 
     # ------------------------------------------------------------------ KP
     @torch.no_grad()
     def snapshot(self) -> dict:
-        return {i: self.mods[i].weight.detach().clone()
-                for i in self.B if self._b_used(i) and i >= self.first_trainable}
+        """W before the optimizer step, for every W whose B is updated. Copied into
+        buffers allocated once (one batched copy per step)."""
+        idx = [i for i in self.B if self._b_used(i) and i >= self.first_trainable]
+        if getattr(self, "_snap", None) is None or list(self._snap) != idx:
+            self._snap = {i: torch.empty_like(self.mods[i].weight) for i in idx}
+        torch._foreach_copy_(list(self._snap.values()),
+                             [self.mods[i].weight.detach() for i in idx])
+        return self._snap
 
     @torch.no_grad()
     def after_step(self, before: dict) -> None:
         """Kolen-Pollack: B takes the same change W took; both decay by d."""
-        if self.feedback != "kolen_pollack":
+        if self.feedback == "random":
             return
-        for i, w_before in before.items():
-            w = self.mods[i].weight
-            delta = w - w_before
-            w.sub_(self.decay * w_before)
-            self.B[i] = (1.0 - self.decay) * self.B[i] + delta
+        if self.feedback == "symmetric":
+            for i, w_before in before.items():
+                self.mods[i].weight.sub_(self.decay * w_before)
+                self.B[i] = self.mods[i].weight.detach().clone()
+        if self.feedback == "symmetric":
+            return
+        idx = list(before)
+        ws = [self.mods[i].weight.detach() for i in idx]
+        wb = [before[i] for i in idx]
+        bs = [self.B[i] for i in idx]
+        delta = torch._foreach_sub(ws, wb)              # the change the optimizer made to W
+        torch._foreach_add_(ws, wb, alpha=-self.decay)  # W <- W - d W_before
+        torch._foreach_mul_(bs, 1.0 - self.decay)       # B <- (1 - d) B + dW
+        torch._foreach_add_(bs, delta)
 
     def step(self, x: torch.Tensor, targets: torch.Tensor, optimizer: torch.optim.Optimizer,
-             keep: float = 1.0) -> dict:
+             keep: float = 1.0, gate_norm: str = "kept", gate_bn: str = "kept") -> dict:
         logits, saved, activity = self.forward(x)
-        out = self.compute_grads(logits, saved, targets, activity, keep=keep)
+        out = self.compute_grads(logits, saved, targets, activity, keep=keep, gate_norm=gate_norm,
+                                 gate_bn=gate_bn)
         before = self.snapshot()
         optimizer.step()
         self.after_step(before)

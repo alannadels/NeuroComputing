@@ -84,3 +84,35 @@ def test_eval_mode_and_detach_leave_model_usable():
     gt.detach()
     with torch.no_grad():
         assert net(x).shape == (8, 10)
+
+
+def test_bn_stats_from_running_update_and_inplace_guard():
+    """gametorch reads BatchNorm's batch statistics back from its running-stat update;
+    they must equal a direct pass (float32, on GPU if available). A ReLU output changed
+    in place after the forward must be refused."""
+    from torch import nn
+    from neuron_games.gametorch import attach
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    torch.manual_seed(0)
+    net = nn.Sequential(nn.Conv2d(3, 16, 3, padding=1), nn.BatchNorm2d(16), nn.ReLU(),
+                        nn.Flatten(), nn.Linear(16 * 8 * 8, 10)).to(dev)
+    gt = attach(net)
+    for _ in range(3):                                  # running stats away from their init
+        x = torch.randn(64, 3, 8, 8, device=dev) * 3 + 1
+        net(x)
+        gt._saved = [None] * len(gt.mods)
+    conv_out = net[0](x)
+    var, mean = torch.var_mean(conv_out, (0, 2, 3), correction=0)
+    y0 = torch.zeros(64, dtype=torch.long, device=dev)
+    _, m_rec, istd_rec = gt.cross_entropy(net(x), y0)._saved[1]
+    assert torch.allclose(m_rec, mean, rtol=1e-4, atol=1e-5)
+    assert torch.allclose(istd_rec, (var + net[1].eps).rsqrt(), rtol=1e-4)
+    y = torch.randint(0, 10, (64,), device=dev)
+    logits = net(x)
+    loss = gt.cross_entropy(logits, y)
+    loss._saved[2].mul_(2.0)                            # in-place change of the ReLU output
+    try:
+        loss.backward()
+        raise AssertionError("in-place change was not detected")
+    except RuntimeError as e:
+        assert "in place" in str(e)

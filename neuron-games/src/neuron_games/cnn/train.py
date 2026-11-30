@@ -22,11 +22,31 @@ largest output error |softmax - onehot| learn each step.
   by it), then the usual forward + backward runs on the kept samples only;
   autograd cannot drop rows from a graph it has already built.
 
+Three options for gated training, each off by default (one change each):
+- --gate-norm full: average the kept errors over the full batch, not over the
+  kept samples (both rules; for "bp" the loss is summed over the kept samples
+  and divided by the batch size). A gated step shrinks in proportion to keep.
+- --decay-schedule lr: the per-step decay (KP's d for ng, the matched decay for
+  bp) is scaled each epoch by lr_t / lr_0, so it fades with the learning rate.
+  Default "constant" keeps d fixed.
+- --warmup-epochs w: the learning rate rises linearly from 0 over the first w
+  epochs, per step, then follows the schedule (both rules).
+- --gate-bn full (ng only): BatchNorm's backward for the kept rows divides its
+  averages by the full batch size, as the forward did (see local_rule.py).
+- --sb-accumulate (bp only): Selective Backprop as published (Jiang et al.
+  2019): selected samples wait in a buffer until it holds a full batch, then
+  one forward + backward runs on that batch.
+
 Metrics per epoch: train/val loss and accuracy, train time and ms per step,
 GPU energy per step (NVML), peak training memory, ReLU activity (fraction of
 nonzero activations per layer), MACs per image (dense, and counting only
 nonzero inputs), and for "ng" the feedback alignment cos(B, W) per layer.
 The best-validation checkpoint is evaluated once on the test set.
+
+--telemetry: also record what happens inside each step (time per phase and
+per layer type, update sizes, dead ReLUs, our update vs the true gradient,
+B vs W); see telemetry.py. Off by default; training is unchanged except for
+the timing synchronization it adds.
 """
 from __future__ import annotations
 
@@ -44,6 +64,7 @@ from ..data import build_loaders
 from ..guard import BackpropInvoked, count_autograd_calls, forbid_autograd
 from ..timing import peak_memory_mib, reset_peak_memory, synced_time
 from .local_rule import LocalRule
+from .telemetry import Telemetry
 from .model import build_vgg8b, dataset_shape
 
 # Per-channel mean / std of the training images (inputs arrive in [0, 1]).
@@ -198,9 +219,13 @@ def run(args) -> dict:
     if args.arm == "ng":
         kw = dict(path=args.path, feedback=args.feedback, decay=args.kp_decay,
                   mu=args.mu, seed=args.seed + 7919, trainable=args.trainable)
+        if getattr(args, "b_init", "random") != "random":
+            kw["b_init"] = args.b_init
         if engine == "gametorch":            # the model's own forward + our .backward()
             from ..gametorch import attach
-            gt = attach(net, opt, keep=getattr(args, "gate_keep", 1.0), **kw)
+            gt = attach(net, opt, keep=getattr(args, "gate_keep", 1.0),
+                        gate_norm=getattr(args, "gate_norm", "kept"),
+                        gate_bn=getattr(args, "gate_bn", "kept"), **kw)
             rule = gt.rule
         else:                                # LocalRule's recording forward (same math)
             rule = LocalRule(net, **kw)
@@ -208,15 +233,32 @@ def run(args) -> dict:
                             args.val_size, args.seed, num_workers=args.num_workers,
                             pin_memory=device.type == "cuda")
     prep = Prep(args.dataset, device, args.augment, args.seed)
+    tel = None
+    if getattr(args, "telemetry", False):
+        tel = Telemetry(run_dir, net, device, layer_every=args.telemetry_layer_every,
+                        grad_every=args.telemetry_grad_every)
+        if rule is not None:
+            rule.mark = tel.mark
     meter = EnergyMeter(device_index=0)
     n_params = sum(p.numel() for p in net.parameters())
     keep = getattr(args, "gate_keep", 1.0)
+    gate_norm = getattr(args, "gate_norm", "kept")
+    gate_bn = getattr(args, "gate_bn", "kept")
+    warmup = getattr(args, "warmup_epochs", 0.0)
+    sb_acc = bool(getattr(args, "sb_accumulate", False))
+    if sb_acc and (rule is not None or keep >= 1.0):
+        raise ValueError("--sb-accumulate is for the bp arm with --gate-keep < 1")
+    steps_per_epoch = args.max_train_batches or len(loaders["train"])
+    buf_x = buf_y = None                                # --sb-accumulate buffer
+    updates_total = 0
     bp_decay = args.kp_decay if (rule is None and getattr(args, "matched_decay", False)) else 0.0
+    base_bp_decay = bp_decay
     decay_ws = decayed_weights(net) if bp_decay else []
     print(f"[cnn] arm={args.arm} path={args.path if rule else '-'} dataset={args.dataset} "
           f"width={args.width} params={n_params:,} opt={args.optimizer} lr={args.lr} "
           f"mu={args.mu} augment={args.augment} trainable={args.trainable} "
-          f"gate_keep={keep} bp_matched_decay={bp_decay} device={device}")
+          f"gate_keep={keep} gate_norm={gate_norm} gate_bn={gate_bn} warmup_epochs={warmup} "
+          f"sb_accumulate={sb_acc} bp_matched_decay={bp_decay} device={device}")
 
     hist: dict[str, list] = {k: [] for k in (
         "train_loss", "train_acc", "val_loss", "val_acc", "train_time_s", "ms_per_step",
@@ -229,6 +271,13 @@ def run(args) -> dict:
             if args.schedule == "cosine" else args.lr
         for g in opt.param_groups:
             g["lr"] = lr
+        if getattr(args, "decay_schedule", "constant") == "lr":
+            # Decay follows the learning rate: d_t = d * lr_t / lr_0 (both rules).
+            f = lr / args.lr
+            if rule is not None:
+                rule.decay = args.kp_decay * f
+            if base_bp_decay:
+                bp_decay = base_bp_decay * f
         net.train()
         loss_sum = acc_sum = 0.0
         steps = kept = seen = 0
@@ -240,22 +289,71 @@ def run(args) -> dict:
                     break
                 x = prep(data.to(device, non_blocking=True), train=True)
                 y = targets.to(device, non_blocking=True)
-                if rule is None:
+                if tel is not None:
+                    tel.begin(epoch)
+                if warmup:
+                    g_step = epoch * steps_per_epoch + b
+                    w = min(1.0, (g_step + 1) / (warmup * steps_per_epoch))
+                    for g in opt.param_groups:
+                        g["lr"] = lr * w
+                if rule is None and sb_acc:                # Selective Backprop as published
+                    sel, full = surprise_select(net, x, y, keep)
+                    buf_x = x[sel] if buf_x is None else torch.cat([buf_x, x[sel]])
+                    buf_y = y[sel] if buf_y is None else torch.cat([buf_y, y[sel]])
+                    if tel is not None:
+                        tel.mark("select")
+                    if buf_x.shape[0] >= args.batch_size:
+                        bx, by = buf_x[:args.batch_size], buf_y[:args.batch_size]
+                        buf_x, buf_y = buf_x[args.batch_size:], buf_y[args.batch_size:]
+                        logits_b, _ = forward_with_relus(net, bx)
+                        loss_b = F.cross_entropy(logits_b, by)
+                        if tel is not None:
+                            tel.mark("forward")
+                        opt.zero_grad(set_to_none=True)
+                        loss_b.backward()
+                        if tel is not None:
+                            tel.mark("backward")
+                            tel.grad_stats(loss_b.detach(), by.shape[0])
+                        if bp_decay:
+                            with torch.no_grad():
+                                for w_ in decay_ws:
+                                    w_.mul_(1.0 - bp_decay)
+                        opt.step()
+                        updates_total += 1
+                        kept += by.shape[0]
+                        if tel is not None:
+                            tel.mark("optimizer")
+                    seen += data.shape[0]
+                    logits, lval = full, F.cross_entropy(full, y)
+                elif rule is None:
                     full = None
                     if keep < 1.0:                       # Selective Backprop
                         sel, full = surprise_select(net, x, y, keep)
                         y_all = y
                         x, y = x[sel], y[sel]
+                        if tel is not None:
+                            tel.mark("select")
                     logits, acts = forward_with_relus(net, x)
                     loss = F.cross_entropy(logits, y)
+                    if full is not None and gate_norm == "full":   # kept losses / full batch size
+                        loss = F.cross_entropy(logits, y, reduction="sum") / y_all.shape[0]
                     obj = loss + args.mu * sum(a.mean() for a in acts) if args.mu else loss
+                    if tel is not None:
+                        tel.mark("forward")
+                        tel.relu_stats([a > 0 for a in acts])
                     opt.zero_grad(set_to_none=True)
                     obj.backward()
+                    if tel is not None:
+                        tel.mark("backward")
+                        tel.grad_stats(loss.detach(), y.shape[0])
                     if bp_decay:                         # same decay KP applies: (1 - d) W_before
                         with torch.no_grad():
                             for w in decay_ws:
                                 w.mul_(1.0 - bp_decay)
                     opt.step()
+                    updates_total += 1
+                    if tel is not None:
+                        tel.mark("optimizer")
                     lval, logits = loss.detach(), logits.detach()
                     kept += y.shape[0]
                     seen += data.shape[0]
@@ -265,27 +363,62 @@ def run(args) -> dict:
                     with forbid_autograd():
                         logits = net(x)                  # the model's own forward
                         loss = gt.cross_entropy(logits, y)
+                        if tel is not None:
+                            tel.mark("forward")
+                            tel.relu_stats(gt.relu_masks(loss))
                         opt.zero_grad(set_to_none=True)
                         loss.backward()                  # our rule, no autograd
+                    if tel is not None:
+                        tel.grad_stats(loss.item(), loss.kept)
+                        tel.reference(x, y, gt.last_sel)  # autograd on a copy: measurement only
+                        tel.alignment(rule)
+                        tel.mark("telemetry")
+                    with forbid_autograd():
                         opt.step()                       # + Kolen-Pollack via optimizer hooks
+                        if tel is not None:
+                            tel.mark("optimizer+kp")
                     lval = loss.detach()
                     kept += loss.kept
                     seen += y.shape[0]
+                elif tel is not None:                    # rule.step, split so telemetry can look in
+                    with forbid_autograd():
+                        logits, saved, activity = rule.forward(x)
+                        tel.mark("forward")
+                        tel.relu_stats([saved[i] for i in rule.relus])
+                        out = rule.compute_grads(logits, saved, y, activity, keep=keep,
+                                                 gate_norm=gate_norm, gate_bn=gate_bn)
+                        tel.grad_stats(out["loss"], out["kept"])
+                    tel.reference(x, y, out["sel"])     # autograd on a copy: measurement only
+                    tel.alignment(rule)
+                    tel.mark("telemetry")
+                    with forbid_autograd():
+                        before = rule.snapshot()
+                        opt.step()
+                        tel.mark("optimizer")
+                        rule.after_step(before)
+                        tel.mark("kp")
                 else:
                     with forbid_autograd():
-                        out = rule.step(x, y, opt, keep=keep)
+                        out = rule.step(x, y, opt, keep=keep, gate_norm=gate_norm, gate_bn=gate_bn)
+                if rule is not None and gt is None:
                     lval, logits = out["loss"], out["logits"]
                     kept += out["kept"]
                     seen += y.shape[0]
+                if tel is not None:
+                    tel.end()
                 loss_sum += float(lval)
                 acc_sum += float((logits.argmax(1) == y).float().mean())
                 steps += 1
             train_s = synced_time(device) - t0
         energy = meter.result
         mem = peak_memory_mib(device, mem0)
-        autograd_total += calls.calls
-        if rule is not None and calls.calls:
-            raise BackpropInvoked(f"{calls.calls} autograd calls in the local-rule arm")
+        ref_calls = 0
+        if tel is not None:                            # telemetry's reference calls are not training
+            ref_calls = tel.reference_autograd_calls - tel.counted_calls
+            tel.counted_calls = tel.reference_autograd_calls
+        autograd_total += calls.calls - ref_calls
+        if rule is not None and calls.calls - ref_calls:
+            raise BackpropInvoked(f"{calls.calls - ref_calls} autograd calls in the local-rule arm")
         steps_total += steps
         val = evaluate(net, loaders["val"], prep, device)
         ej = energy.energy_j if energy is not None else None
@@ -316,6 +449,8 @@ def run(args) -> dict:
         if val["accuracy"] > best:
             best = val["accuracy"]
             torch.save(state, run_dir / "checkpoints" / "best.pt")
+        if getattr(args, "stop_epoch", 0) and epoch + 1 >= args.stop_epoch:
+            break                       # diagnostic: only the first epochs of a longer schedule
 
     ckpt = torch.load(run_dir / "checkpoints" / "best.pt", map_location=device, weights_only=False)
     net.load_state_dict(ckpt["model_state"])
@@ -325,10 +460,12 @@ def run(args) -> dict:
         test_s = synced_time(device) - t0
     tE = meter.result
     meter.shutdown()
+    tel_summary = tel.close() if tel is not None else None
     results = {
         "meta": {"arm": args.arm, "path": args.path if rule else None, "dataset": args.dataset,
                  "width": args.width, "params": n_params, "seed": args.seed,
                  "autograd_calls_in_training": autograd_total, "steps": steps_total,
+                 "optimizer_updates_bp": updates_total if rule is None else None,
                  "best_epoch": ckpt["epoch"], "fingerprint": fingerprint(),
                  "finished": time.strftime("%Y-%m-%d %H:%M:%S")},
         "args": vars(args),
@@ -338,6 +475,7 @@ def run(args) -> dict:
                  "mj_per_image": (1000.0 * tE.energy_j / test["n"])
                  if tE is not None and tE.energy_j is not None and test["n"] else None},
         "history": hist,
+        "telemetry": tel_summary,
     }
     (run_dir / "results.json").write_text(json.dumps(results, indent=2, default=str))
     print("RESULT: " + json.dumps({"arm": args.arm, "dataset": args.dataset, "seed": args.seed,

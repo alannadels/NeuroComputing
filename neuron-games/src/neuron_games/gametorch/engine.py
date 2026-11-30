@@ -14,10 +14,10 @@ class GameTorch:
     """
 
     def __init__(self, model: nn.Sequential, optimizer: torch.optim.Optimizer | None = None,
-                 keep: float = 1.0, **rule_kw):
+                 keep: float = 1.0, gate_norm: str = "kept", gate_bn: str = "kept", **rule_kw):
         if not isinstance(model, nn.Sequential):
             raise TypeError("gametorch currently supports nn.Sequential models")
-        self.model, self.keep = model, keep
+        self.model, self.keep, self.gate_norm, self.gate_bn = model, keep, gate_norm, gate_bn
         self.rule = LocalRule(model, **rule_kw)
         # The forward pass needs no autograd graph: our rule writes .grad itself.
         # (The optimizer still updates every parameter it was given.)
@@ -25,6 +25,7 @@ class GameTorch:
             p.requires_grad_(False)
         self.mods = self.rule.mods
         self._saved: list = [None] * len(self.mods)
+        self._versions: dict = {}
         self._activity = None
         self._handles = []
         for i, m in enumerate(self.mods):
@@ -34,12 +35,59 @@ class GameTorch:
                                   nn.Identity, nn.Dropout)):
                 raise TypeError(f"no gametorch rule for {type(m).__name__}")
             self._handles.append(m.register_forward_hook(self._hook(i)))
+        # BatchNorm batch statistics: read back from the running-statistics update the
+        # BatchNorm kernel already makes (no second pass over the activations).
+        self._bns = [m for m in self.mods if isinstance(m, _BN)]
+        self._bn_idx = [i for i, m in enumerate(self.mods) if isinstance(m, _BN)]
+        self._rs = None
+        self._handles.append(model.register_forward_pre_hook(self._snap_running_stats))
         self._before = None
         if optimizer is not None:
             self._handles.append(optimizer.register_step_pre_hook(self._pre_step))
             self._handles.append(optimizer.register_step_post_hook(self._post_step))
 
     # ---------------------------------------------------------------- recording
+    @torch.no_grad()
+    def _snap_running_stats(self, model, inp):
+        if not model.training or not self._bns:
+            return
+        cur = [t for m in self._bns for t in (m.running_mean, m.running_var)]
+        if any(t is None for t in cur):
+            self._rs = None
+            return
+        if self._rs is None or len(self._rs) != len(cur):
+            self._rs = [torch.empty_like(t) for t in cur]
+        torch._foreach_copy_(self._rs, cur)
+
+    def _bn_from_running(self, m) -> bool:
+        return self._rs is not None and m.track_running_stats and bool(m.momentum)
+
+    @torch.no_grad()
+    def _finish_bn_stats(self, saved: list) -> None:
+        """Batch mean and 1/std of every BatchNorm of this forward, all at once.
+        With running statistics and momentum c the kernel did
+        r_new = (1 - c) r_old + c * batch_stat (variance unbiased), so
+        batch_stat = r_old + (r_new - r_old) / c: a few batched ops on per-channel
+        vectors instead of a second pass over the activations."""
+        todo = [i for i in self._bn_idx if saved[i] is not None and saved[i][1] is None]
+        if not todo:
+            return
+        ms = [self.mods[i] for i in todo]
+        ks = [self._bns.index(m) for m in ms]
+        cs = [float(m.momentum) for m in ms]
+        mean = torch._foreach_sub([m.running_mean for m in ms], [self._rs[2 * k] for k in ks])
+        torch._foreach_div_(mean, cs)
+        torch._foreach_add_(mean, [self._rs[2 * k] for k in ks])
+        var = torch._foreach_sub([m.running_var for m in ms], [self._rs[2 * k + 1] for k in ks])
+        torch._foreach_div_(var, cs)
+        torch._foreach_add_(var, [self._rs[2 * k + 1] for k in ks])
+        ns = [saved[i][0].numel() // saved[i][0].shape[1] for i in todo]
+        torch._foreach_mul_(var, [(n - 1) / n for n in ns])
+        torch._foreach_add_(var, [float(m.eps) for m in ms])
+        torch._foreach_rsqrt_(var)
+        for i, mu, istd in zip(todo, mean, var):
+            saved[i] = (saved[i][0], mu, istd)
+
     def _hook(self, i: int):
         rule = self.rule
 
@@ -55,12 +103,18 @@ class GameTorch:
             if isinstance(m, _WEIGHTED):
                 self._saved[i] = x
             elif isinstance(m, _BN):
-                dims = (0,) if x.dim() == 2 else (0, 2, 3)
-                with torch.no_grad():
-                    var, mean = torch.var_mean(x, dims, correction=0)
+                if self._bn_from_running(m):
+                    self._saved[i] = (x, None, None)     # statistics filled in after the forward
+                else:
+                    dims = (0,) if x.dim() == 2 else (0, 2, 3)
+                    with torch.no_grad():
+                        var, mean = torch.var_mean(x, dims, correction=0)
                     self._saved[i] = (x, mean, (var + m.eps).rsqrt())
             elif isinstance(m, nn.ReLU):
-                self._saved[i] = out > 0
+                # Keep a reference to the output, as autograd does (no mask kernel);
+                # its version counter catches a later in-place change.
+                self._saved[i] = out
+                self._versions[i] = out._version
                 if rule.mu:
                     a = out.detach().mean()
                     self._activity = a if self._activity is None else self._activity + a
@@ -74,10 +128,23 @@ class GameTorch:
     def cross_entropy(self, logits: torch.Tensor, targets: torch.Tensor) -> "GameLoss":
         saved, activity = self._saved, self._activity
         self._saved, self._activity = [None] * len(self.mods), None
+        self._finish_bn_stats(saved)             # before any other forward moves the running stats
         return GameLoss(self, logits, targets, saved, activity)
 
     def _run_rule(self, logits, saved, targets, activity) -> int:
-        return self.rule.compute_grads(logits, saved, targets, activity, keep=self.keep)["kept"]
+        for i, v in self._versions.items():
+            t = saved[i]
+            if t is not None and t._version != v:
+                raise RuntimeError(f"the output of layer {i} ({type(self.mods[i]).__name__}) was "
+                                   "modified in place after the forward; our backward needs it")
+        out = self.rule.compute_grads(logits, saved, targets, activity, keep=self.keep,
+                                      gate_norm=self.gate_norm, gate_bn=self.gate_bn)
+        self.last_sel = out["sel"]              # rows that learned (None = all); for telemetry
+        return out["kept"]
+
+    def relu_masks(self, loss: "GameLoss") -> list:
+        """The recorded ReLU masks of this loss's forward (call before backward frees them)."""
+        return [loss._saved[i] for i in self.rule.relus]
 
     # ---------------------------------------------------------------- KP
     def _pre_step(self, opt, args, kwargs):

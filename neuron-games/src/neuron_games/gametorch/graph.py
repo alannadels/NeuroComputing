@@ -28,7 +28,8 @@ import torch.fx as fx
 import torch.nn.functional as F
 from torch import nn
 
-from ..cnn.local_rule import _BN, _WEIGHTED, conv_feedback, conv_weight_update, maxpool_route
+from ..cnn.local_rule import (_BN, _WEIGHTED, bn_backward_rows, conv_feedback, conv_weight_update,
+                              maxpool_route)
 
 _ADD = {operator.add, operator.iadd, torch.add}
 _FLAT = {torch.flatten}
@@ -39,11 +40,16 @@ _MODULES = (*_WEIGHTED, *_BN, nn.ReLU, nn.MaxPool2d, nn.AdaptiveAvgPool2d, nn.Fl
 
 class GraphGameTorch:
     def __init__(self, model: nn.Module, optimizer: torch.optim.Optimizer | None = None,
-                 keep: float = 1.0, feedback: str = "kolen_pollack", decay: float = 1e-4,
+                 keep: float = 1.0, gate_norm: str = "kept", gate_bn: str = "kept",
+                 feedback: str = "kolen_pollack",
+                 decay: float = 1e-4,
                  mu: float = 0.0, seed: int = 0, scale: float = 1.0):
         if feedback not in ("kolen_pollack", "random"):
             raise ValueError(f"unknown feedback {feedback!r}")
-        self.model, self.keep, self.feedback = model, keep, feedback
+        if gate_norm not in ("kept", "full") or gate_bn not in ("kept", "full"):
+            raise ValueError(f"unknown gate_norm {gate_norm!r} / gate_bn {gate_bn!r}")
+        self.gate_bn = gate_bn
+        self.model, self.keep, self.feedback, self.gate_norm = model, keep, feedback, gate_norm
         self.decay, self.mu = decay, mu
         self.gm = fx.symbolic_trace(model)
         self.nodes = list(self.gm.graph.nodes)
@@ -156,7 +162,7 @@ class GraphGameTorch:
         def rows(t):
             return t if sel is None else t[sel]
 
-        sig_at = {self.out_node: err / nb}
+        sig_at = {self.out_node: err / (n if self.gate_norm == "full" else nb)}
         for node in reversed(self.nodes):
             sig = sig_at.pop(node, None)
             if sig is None:
@@ -187,9 +193,13 @@ class GraphGameTorch:
                         down[0] = sig @ self.B[node]
                 elif isinstance(m, _BN):
                     x, mean, invstd, _ = r
-                    g_in, g_w, g_b = torch.ops.aten.native_batch_norm_backward(
-                        sig, rows(x), m.weight, m.running_mean, m.running_var, mean, invstd,
-                        True, m.eps, [True, m.affine, m.affine])
+                    if sel is not None and self.gate_bn == "full":
+                        g_in, g_w, g_b = bn_backward_rows(sig, rows(x), mean, invstd,
+                                                          m.weight if m.affine else None, n)
+                    else:
+                        g_in, g_w, g_b = torch.ops.aten.native_batch_norm_backward(
+                            sig, rows(x), m.weight, m.running_mean, m.running_var, mean, invstd,
+                            True, m.eps, [True, m.affine, m.affine])
                     if m.affine:
                         acc(m.weight, g_w)
                         acc(m.bias, g_b)

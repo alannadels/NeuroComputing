@@ -46,8 +46,13 @@ def main() -> None:
     p.add_argument("--augment", action=argparse.BooleanOptionalAction, default=True)
     p.add_argument("--mu", type=float, default=0.0, help="energy weight on ReLU activity (both arms)")
     p.add_argument("--path", choices=("layerwise", "direct"), default="layerwise")
-    p.add_argument("--feedback", choices=("kolen_pollack", "random"), default="kolen_pollack")
+    p.add_argument("--feedback", choices=("kolen_pollack", "random", "symmetric"), default="kolen_pollack",
+                   help="symmetric = B kept equal to W (diagnostic control, not plausible)")
+    p.add_argument("--b-init", choices=("random", "sign"), default="random",
+                   help="starting feedback B: random, or random sizes with W's signs (ours only)")
     p.add_argument("--kp-decay", type=float, default=1e-4)
+    p.add_argument("--decay-schedule", choices=("constant", "lr"), default="constant",
+                   help="lr: scale the per-step decay (KP and bp matched) by lr_t/lr_0 each epoch")
     p.add_argument("--trainable", choices=("all", "fc"), default="all")
     p.add_argument("--matched-decay", action=argparse.BooleanOptionalAction, default=False,
                    help="give bp the same per-step weight decay (kp-decay) that KP applies in ng")
@@ -55,6 +60,20 @@ def main() -> None:
                    help="ng arm: 'gametorch' = model's own forward + our .backward() via hooks")
     p.add_argument("--gate-keep", type=float, default=1.0,
                    help="surprise gating: fraction of most-surprised samples that learn each step")
+    p.add_argument("--telemetry", action=argparse.BooleanOptionalAction, default=False,
+                   help="record per-step telemetry (see cnn/telemetry.py)")
+    p.add_argument("--gate-norm", choices=("kept", "full"), default="kept",
+                   help="average gated errors over the kept samples or over the full batch")
+    p.add_argument("--gate-bn", choices=("kept", "full"), default="kept",
+                   help="ng: BatchNorm backward for kept rows averages over the kept rows or the full batch")
+    p.add_argument("--warmup-epochs", type=float, default=0.0,
+                   help="linear learning-rate warmup over this many epochs")
+    p.add_argument("--sb-accumulate", action=argparse.BooleanOptionalAction, default=False,
+                   help="bp: Selective Backprop as published (fill a full batch of selected samples)")
+    p.add_argument("--stop-epoch", type=int, default=0,
+                   help="stop after this many epochs (the LR schedule still follows --epochs)")
+    p.add_argument("--telemetry-layer-every", type=int, default=10)
+    p.add_argument("--telemetry-grad-every", type=int, default=50)
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--val-size", type=int, default=5000)
     p.add_argument("--data-dir", default="./data/raw")
