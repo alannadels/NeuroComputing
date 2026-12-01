@@ -142,6 +142,22 @@ class GameTorch:
         self.last_sel = out["sel"]              # rows that learned (None = all); for telemetry
         return out["kept"]
 
+    def probe_ungated_feedback(self, loss: "GameLoss") -> dict:
+        """Inspect upstream grads with feedback enabled, without consuming this loss."""
+        gates, mark = self.rule.feedback_send_gates, self.rule.mark
+        measured_index = next(iter(gates))
+        original_grads = [(p, p.grad) for p in self.model.parameters()]
+        self.rule.feedback_send_gates, self.rule.mark = {}, None
+        try:
+            self.rule.compute_grads(loss.logits, loss._saved.copy(), loss.targets, loss._activity,
+                                    keep=self.keep, gate_norm=self.gate_norm, gate_bn=self.gate_bn)
+            return {i: self.mods[i].weight.grad for i in self.rule.weighted
+                    if i < measured_index and self.mods[i].weight.grad is not None}
+        finally:
+            self.rule.feedback_send_gates, self.rule.mark = gates, mark
+            for p, grad in original_grads:
+                p.grad = grad
+
     def relu_masks(self, loss: "GameLoss") -> list:
         """The recorded ReLU masks of this loss's forward (call before backward frees them)."""
         return [loss._saved[i] for i in self.rule.relus]

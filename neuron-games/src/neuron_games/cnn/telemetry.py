@@ -95,7 +95,10 @@ class Telemetry:
             for (_, a), (label, b) in zip(self._ev, self._ev[1:]):
                 ms = a.elapsed_time(b)
                 if label.startswith("bwd."):
-                    layers[label[4:]] += ms
+                    operation = label[4:]
+                    layers[operation] += ms
+                    if "/" in operation:
+                        layers[operation.split("/", 1)[0]] += ms
                     phases["backward"] += ms
                 else:
                     phases[label] += ms
@@ -149,13 +152,13 @@ class Telemetry:
         self._row["grad_over_weight"] = g
 
     # ------------------------------------------------------------ gradient quality
-    def reference(self, x: torch.Tensor, y: torch.Tensor, sel) -> None:
+    def reference(self, x: torch.Tensor, y: torch.Tensor, sel, counterfactual=None) -> None:
         """Compare the .grad our rule just wrote with autograd's gradient (on a copy)."""
         if not self.grad_step():
             return
         ours = {i: self._param_grads(self.net[i]) for i in range(len(self.net))
                 if isinstance(self.net[i], _WEIGHTED + _BN)}
-        out = {}
+        out, probe = {}, {}
         for kind in ("masked", "subset"):
             ref = self._copy_without_hooks()
             ref.train()
@@ -181,6 +184,16 @@ class Telemetry:
                 k += n
                 a = mine[0]
                 b = theirs[0]
+                if counterfactual is not None and i in counterfactual:
+                    update = counterfactual[i].flatten()
+                    exact = b.flatten()
+                    weight_norm = self.net[i].weight.detach().norm().clamp_min(1e-12)
+                    probe[self.names[i]] = {
+                        "kp_update_over_weight": float(update.norm() / weight_norm),
+                        "bp_update_over_weight": float(exact.norm() / weight_norm),
+                        "cos_vs_bp": float(F.cosine_similarity(update, exact, dim=0)),
+                        "dot_vs_bp": float(torch.dot(update, exact)),
+                    }
                 if a is None:
                     continue
                 per[self.names[i]] = {"cos": round(float(F.cosine_similarity(a.flatten(), b.flatten(), dim=0)), 4),
@@ -189,6 +202,24 @@ class Telemetry:
             if sel is None:
                 break
         self._row["grad_vs_true"] = out
+        if probe:
+            self._row["feedback_counterfactual"] = probe
+
+    def credit_updates(self, budget) -> None:
+        self._row["credit_update_budget"] = {
+            self.names[i]: decision for i, decision in budget.last_decisions.items()
+        }
+
+    def feedback_send(self, gates) -> None:
+        if len(gates) == 1:
+            self._row["feedback_send"] = next(iter(gates.values())).last_decision
+        else:
+            self._row["feedback_send_by_layer"] = {
+                self.names[i]: gate.last_decision for i, gate in gates.items()
+            }
+        self._row["received_credit"] = {
+            self.names[i]: self.net[i].weight.grad is not None for i in self.weighted
+        }
 
     def alignment(self, rule) -> None:
         if rule is not None and self.grad_step():

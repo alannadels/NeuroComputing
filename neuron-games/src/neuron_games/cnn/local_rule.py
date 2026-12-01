@@ -140,7 +140,8 @@ def bn_backward_rows(dy: torch.Tensor, x: torch.Tensor, mean: torch.Tensor, invs
     return dx, dgamma, dbeta
 
 
-def conv_feedback(sig: torch.Tensor, B: torch.Tensor, m: nn.Conv2d, in_shape) -> torch.Tensor:
+def conv_feedback(sig: torch.Tensor, B: torch.Tensor, m: nn.Conv2d, in_shape,
+                  *, groups: int | None = None) -> torch.Tensor:
     """Signal for the layer below: transposed conv of sig with feedback kernel B."""
     h_in, w_in = in_shape[-2:]
     sh, sw = m.stride
@@ -150,7 +151,99 @@ def conv_feedback(sig: torch.Tensor, B: torch.Tensor, m: nn.Conv2d, in_shape) ->
     oph = h_in - ((sig.shape[-2] - 1) * sh - 2 * ph + dh * (kh - 1) + 1)
     opw = w_in - ((sig.shape[-1] - 1) * sw - 2 * pw + dw * (kw - 1) + 1)
     return F.conv_transpose2d(sig, B, stride=m.stride, padding=m.padding,
-                              output_padding=(oph, opw), groups=m.groups, dilation=m.dilation)
+                              output_padding=(oph, opw), groups=m.groups if groups is None else groups,
+                              dilation=m.dilation)
+
+
+def supports_coarse_feedback(m: nn.Conv2d) -> bool:
+    """A stride-one convolution that preserves both spatial dimensions."""
+    return (m.stride == (1, 1) and not isinstance(m.padding, str)
+            and all(2 * p == d * (k - 1) for p, d, k in zip(m.padding, m.dilation, m.kernel_size)))
+
+
+def coarse_conv_feedback(sig: torch.Tensor, B: torch.Tensor, m: nn.Conv2d, in_shape) -> torch.Tensor:
+    """Send a spatially coarser signal through the same learned feedback weights."""
+    pooled = F.avg_pool2d(sig, kernel_size=2, stride=2, ceil_mode=True)
+    coarse = conv_feedback(pooled, B, m, pooled.shape)
+    height, width = in_shape[-2:]
+    return F.interpolate(coarse, scale_factor=2, mode="nearest")[..., :height, :width]
+
+
+class MessageCreditGate:
+    """Audit the immediate receiving convolution using its last actual weight change."""
+
+    skips = 0
+
+    def __init__(self, sender, receiver, dynamic, tolerance=0.20):
+        if not math.isfinite(tolerance) or tolerance < 0:
+            raise ValueError("credit tolerance must be finite and nonnegative")
+        self.tolerance = tolerance
+        self.sender, self.receiver, self.dynamic = sender, receiver, dynamic
+        self.step, self.next_check, self.interval = 0, 1, 1
+        self.full, self.reduced = True, 0
+        self.previous = None
+        self.audits = []
+
+    def snapshot(self, mods):
+        if self.step == self.next_check:
+            self.previous = mods[self.receiver].weight.detach().clone()
+
+    def receiver_gradient(self, signal, rule, saved):
+        for i in range(self.sender - 1, self.receiver, -1):
+            m, s = rule.mods[i], saved[i]
+            if isinstance(m, nn.ReLU):
+                if rule.mu:
+                    signal = signal + rule.mu / s.numel()
+                signal = signal * s if s.dtype == torch.bool else torch.ops.aten.threshold_backward(signal, s, 0)
+            elif isinstance(m, nn.MaxPool2d):
+                signal = maxpool_route(signal, *s)
+            elif isinstance(m, _BN):
+                x, mean, invstd = s
+                signal = torch.ops.aten.native_batch_norm_backward(
+                    signal, x, m.weight, m.running_mean, m.running_var, mean, invstd,
+                    True, m.eps, [True, False, False])[0]
+            else:
+                raise ValueError(f"Unsupported message-credit path through {type(m).__name__}")
+        return conv_weight_update(saved[self.receiver], signal, rule.mods[self.receiver])
+
+    def credit(self, signal, rule, saved, action):
+        from ..modulator.eligibility_shapley import shapley_values
+        grad = self.receiver_gradient(signal, rule, saved)
+        return shapley_values(-grad.flatten(1), action.flatten(1))
+
+    def route(self, sig, rule, shape, saved):
+        args = (sig, rule.B[self.sender], rule.mods[self.sender], shape)
+        if self.step == self.next_check:
+            full, coarse = conv_feedback(*args), coarse_conv_feedback(*args)
+            action = rule.mods[self.receiver].weight - self.previous
+            a = self.credit(full, rule, saved, action)
+            b = self.credit(coarse, rule, saved, action)
+            norm, diff, coarse_norm, cosine, flip_mass = torch.stack((
+                a.norm(), (a-b).norm(), b.norm(), F.cosine_similarity(a, b, dim=0, eps=1e-30),
+                (a.abs() * (a.sign() * b.sign() < 0)).sum() / a.abs().sum().clamp_min(1e-30)
+            )).tolist()
+            informative = norm > 0 and math.isfinite(norm) and math.isfinite(diff)
+            ratio = diff / norm if informative else None
+            choice = ratio is None or ratio > self.tolerance
+            if self.dynamic:
+                self.interval = min(32, 2*self.interval) if informative and self.audits and choice == self.full else 1
+            else:
+                self.interval = 16
+            self.full = choice
+            self.audits.append((self.step + 1, ratio, self.full, self.interval,
+                                cosine if informative and coarse_norm > 0 else None,
+                                coarse_norm / norm if informative else None,
+                                flip_mass if informative else None))
+            self.next_check += self.interval
+            self.previous = None
+            output = full if self.full else coarse
+        else:
+            output = conv_feedback(*args) if self.full else coarse_conv_feedback(*args)
+        self.step += 1
+        self.reduced += int(not self.full)
+        self.last_decision = {"module_index": self.sender, "route": "full" if self.full else "coarse",
+                              "sent": True, "reason": "receiver_credit"}
+        return output
 
 
 class LocalRule:
@@ -190,11 +283,37 @@ class LocalRule:
             self.B[i] = b
             if feedback == "symmetric":
                 self.B[i] = w.detach().clone()
+        self.grouped_feedback = None
+        self.plasticity_gate = None
+        self.feedback_send_gates = {}
+        self.credit_update_budget = None
         self.mark = None                         # telemetry: called after each layer of the backward
         self.D: dict[int, torch.Tensor] = {}     # direct path, created on first use
         self.device, self.dtype = w0.device, w0.dtype
 
     # ------------------------------------------------------------------ helpers
+    def group_feedback(self, i: int, input_order: torch.Tensor, output_order: torch.Tensor) -> None:
+        """Keep two equal blocks of one feedback kernel in grouped-convolution layout."""
+        m = self.mods[i]
+        if (self.grouped_feedback is not None or self.path != "layerwise"
+                or self.feedback != "kolen_pollack" or not isinstance(m, nn.Conv2d)
+                or m.groups != 1 or i not in self.B or i < self.first_trainable
+                or m.in_channels % 2 or m.out_channels % 2):
+            raise ValueError("grouping needs an unused, dense KP feedback kernel with even channels")
+        inputs = input_order.to(self.device)
+        outputs = output_order.to(self.device)
+        if not (torch.equal(inputs.sort().values, torch.arange(m.in_channels, device=self.device))
+                and torch.equal(outputs.sort().values, torch.arange(m.out_channels, device=self.device))):
+            raise ValueError("feedback channel orders must be permutations")
+        columns = inputs.view(2, 1, -1).expand(2, m.out_channels // 2, -1)
+        columns = columns.reshape(m.out_channels, m.in_channels // 2)
+        self.grouped_feedback = (i, inputs, outputs, inputs.argsort(), columns)
+        self.B[i] = self._feedback_blocks(self.B[i])
+
+    def _feedback_blocks(self, weight: torch.Tensor) -> torch.Tensor:
+        _, _, outputs, _, columns = self.grouped_feedback
+        return weight[outputs[:, None], columns]
+
     def _b_used(self, i: int) -> bool:
         """Is layer i's feedback B used to send a signal down?"""
         if i == self.weighted[0]:
@@ -321,10 +440,37 @@ class LocalRule:
                     m.bias.grad = sig.sum(0)
                 sig = sig @ self.B[i] if self._b_used(i) else None
             elif isinstance(m, nn.Conv2d):
-                m.weight.grad = conv_weight_update(s, sig, m)
-                if m.bias is not None:
-                    m.bias.grad = sig.sum((0, 2, 3))
-                sig = conv_feedback(sig, self.B[i], m, s.shape) if self._b_used(i) else None
+                if self.plasticity_gate is None or self.plasticity_gate(i, s, sig):
+                    if self.credit_update_budget is None:
+                        m.weight.grad = conv_weight_update(s, sig, m)
+                    else:
+                        m.weight.grad = self.credit_update_budget.weight_update(i, s, sig, m)
+                    if m.bias is not None:
+                        m.bias.grad = sig.sum((0, 2, 3))
+                if self.mark is not None:
+                    self.mark(f"bwd.Conv2d/{i}/weight")
+                gate = self.feedback_send_gates.get(i)
+                if isinstance(gate, MessageCreditGate):
+                    sig = gate.route(sig, self, s.shape, saved)
+                    continue
+                if gate is not None:
+                    full = gate(sig)
+                    if self.mark is not None:
+                        self.mark(f"bwd.Conv2d/{i}/send_gate")
+                    if not full:
+                        sig = coarse_conv_feedback(sig, self.B[i], m, s.shape) if gate.coarse else None
+                        if self.mark is not None and gate.coarse:
+                            self.mark(f"bwd.Conv2d/{i}/coarse_feedback")
+                        continue
+                if self.grouped_feedback is not None and i == self.grouped_feedback[0]:
+                    _, _, outputs, undo_inputs, _ = self.grouped_feedback
+                    sig = conv_feedback(sig.index_select(1, outputs), self.B[i], m, s.shape,
+                                        groups=2).index_select(1, undo_inputs)
+                else:
+                    sig = conv_feedback(sig, self.B[i], m, s.shape) if self._b_used(i) else None
+                if self.mark is not None:
+                    self.mark(f"bwd.Conv2d/{i}/feedback")
+                continue
             elif isinstance(m, _BN):
                 x, mean, invstd = s
                 if sel is not None and gate_bn == "full":
@@ -353,17 +499,28 @@ class LocalRule:
     def snapshot(self) -> dict:
         """W before the optimizer step, for every W whose B is updated. Copied into
         buffers allocated once (one batched copy per step)."""
-        idx = [i for i in self.B if self._b_used(i) and i >= self.first_trainable]
-        if getattr(self, "_snap", None) is None or list(self._snap) != idx:
-            self._snap = {i: torch.empty_like(self.mods[i].weight) for i in idx}
-        torch._foreach_copy_(list(self._snap.values()),
-                             [self.mods[i].weight.detach() for i in idx])
-        return self._snap
+        idx = [i for i in self.B if self._b_used(i) and i >= self.first_trainable
+               and ((self.plasticity_gate is None and not self.feedback_send_gates)
+                    or self.mods[i].weight.grad is not None)]
+        if not hasattr(self, "_snap"):
+            self._snap = {}
+        for i in idx:
+            if i not in self._snap:
+                self._snap[i] = torch.empty_like(self.mods[i].weight)
+        before = {i: self._snap[i] for i in idx}
+        if before:
+            torch._foreach_copy_(list(before.values()), [self.mods[i].weight.detach() for i in idx])
+        for gate in self.feedback_send_gates.values():
+            if isinstance(gate, MessageCreditGate):
+                gate.snapshot(self.mods)
+        if self.credit_update_budget is not None:
+            self.credit_update_budget.before_step(self.mods, before)
+        return before
 
     @torch.no_grad()
     def after_step(self, before: dict) -> None:
         """Kolen-Pollack: B takes the same change W took; both decay by d."""
-        if self.feedback == "random":
+        if not before or self.feedback == "random":
             return
         if self.feedback == "symmetric":
             for i, w_before in before.items():
@@ -375,10 +532,21 @@ class LocalRule:
         ws = [self.mods[i].weight.detach() for i in idx]
         wb = [before[i] for i in idx]
         bs = [self.B[i] for i in idx]
-        delta = torch._foreach_sub(ws, wb)              # the change the optimizer made to W
+        dense = [k for k, i in enumerate(idx)
+                 if self.grouped_feedback is None or i != self.grouped_feedback[0]]
+        if dense:
+            delta = torch._foreach_sub([ws[k] for k in dense], [wb[k] for k in dense])
+        if self.grouped_feedback is not None:
+            k = idx.index(self.grouped_feedback[0])
+            grouped_delta = self._feedback_blocks(ws[k]) - self._feedback_blocks(wb[k])
         torch._foreach_add_(ws, wb, alpha=-self.decay)  # W <- W - d W_before
         torch._foreach_mul_(bs, 1.0 - self.decay)       # B <- (1 - d) B + dW
-        torch._foreach_add_(bs, delta)
+        if dense:
+            torch._foreach_add_([bs[k] for k in dense], delta)
+        if self.grouped_feedback is not None:
+            bs[k].add_(grouped_delta)
+        if self.credit_update_budget is not None:
+            self.credit_update_budget.after_step(self.mods, before)
 
     def step(self, x: torch.Tensor, targets: torch.Tensor, optimizer: torch.optim.Optimizer,
              keep: float = 1.0, gate_norm: str = "kept", gate_bn: str = "kept") -> dict:
@@ -392,10 +560,20 @@ class LocalRule:
 
     def alignment(self) -> dict:
         """cos(B, W) per layer whose B is used."""
-        return {i: float(F.cosine_similarity(self.B[i].flatten(),
-                                             self.mods[i].weight.detach().flatten(), dim=0))
-                for i in self.B if self._b_used(i)}
+        result = {}
+        for i, b in self.B.items():
+            if self._b_used(i):
+                w = self.mods[i].weight.detach()
+                if self.grouped_feedback is not None and i == self.grouped_feedback[0]:
+                    w = self._feedback_blocks(w)
+                result[i] = float(F.cosine_similarity(b.flatten(), w.flatten(), dim=0))
+        return result
 
     def state_dict(self) -> dict:
-        return {"B": {i: b.cpu() for i, b in self.B.items()},
-                "D": {i: d.cpu() for i, d in self.D.items()}}
+        state = {"B": {i: b.cpu() for i, b in self.B.items()},
+                 "D": {i: d.cpu() for i, d in self.D.items()}}
+        if self.grouped_feedback is not None:
+            i, inputs, outputs, _, _ = self.grouped_feedback
+            state["grouped_feedback"] = {"module_index": i, "input_order": inputs.cpu(),
+                                         "output_order": outputs.cpu()}
+        return state

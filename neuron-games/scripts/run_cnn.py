@@ -70,6 +70,36 @@ def main() -> None:
                    help="linear learning-rate warmup over this many epochs")
     p.add_argument("--sb-accumulate", action=argparse.BooleanOptionalAction, default=False,
                    help="bp: Selective Backprop as published (fill a full batch of selected samples)")
+    p.add_argument("--feedback-groups", choices=("dense", "random", "response"), default="dense",
+                   help="Conv2 backward feedback routing for the layerwise Kolen-Pollack arm")
+    p.add_argument("--feedback-group-after", type=int, default=2,
+                   help="complete this many dense epochs before grouping Conv2 feedback")
+    p.add_argument("--feedback-send",
+                   choices=("always", "adaptive", "matched", "adaptive-coarse", "matched-coarse", "credit-coarse", "credit-fixed-coarse"),
+                   default="always",
+                   help="when a convolution sends its error to earlier layers")
+    p.add_argument("--credit-tolerance", type=float, default=0.20,
+                   help="maximum relative receiver-credit difference for coarse routing")
+    p.add_argument("--feedback-send-conv", type=int, default=2, help="one-based convolution ordinal")
+    p.add_argument("--feedback-send-all", action="store_true",
+                   help="apply coarse routing to every eligible convolution")
+    p.add_argument("--feedback-send-schedule", default="",
+                   help="JSON skip-step list or per-convolution lists for model-wide routing")
+    p.add_argument("--trace-feedback-send", action="store_true", help="log feedback decisions and credit")
+    p.add_argument("--probe-feedback-counterfactual", action="store_true",
+                   help="sample the ungated upstream updates on feedback trace probe steps")
+    p.add_argument("--credit-update-budget",
+                   choices=("off", "fixed", "credit", "faithful", "faithful-matched"), default="off",
+                   help="allocate full and spatially sampled convolution weight updates")
+    p.add_argument("--credit-update-schedule", default="", help="JSON half-grid steps for the matched control")
+    p.add_argument("--credit-update-convs", default="",
+                   help="optional comma-separated convolution ordinals; default is all eligible")
+    p.add_argument("--plasticity", choices=("dense", "periodic", "activity-error"), default="dense",
+                   help="when to compute a selected convolution's weight update")
+    p.add_argument("--plasticity-conv", type=int, default=4, help="one-based convolution ordinal")
+    p.add_argument("--plasticity-after", type=int, default=2, help="number of dense warmup epochs")
+    p.add_argument("--save-warmup", action="store_true", help="save a branchable final warmup checkpoint")
+    p.add_argument("--resume-warmup", default="", help="start an arm from a saved dense warmup")
     p.add_argument("--stop-epoch", type=int, default=0,
                    help="stop after this many epochs (the LR schedule still follows --epochs)")
     p.add_argument("--telemetry-layer-every", type=int, default=10)
