@@ -175,6 +175,64 @@ No-backprop training is autograd-free and audited on every run.
 in the top-level [README](../README.md#running-the-full-pipeline).** Tuning
 reports and results tables are in `docs/experiments/`.
 
+## Temporal (SNN-native) tasks: SHD, WISDM, MuJoCo
+
+Three tasks where time carries the information, run with the same network,
+the same conditions and the same metric suite as MNIST. `bp_anchor` is the
+surrogate-gradient BPTT baseline; `three_factor` / `ng_full` are ours (no
+backward pass; the autograd audit still runs on every training run).
+
+| Task | Input | Classes / action | `--dataset` sets |
+| --- | --- | --- | --- |
+| SHD (Spiking Heidelberg Digits) | 700 cochlea channels, spikes binned to 100 bins over the first 1.0 s (10 ms bins) | 20 spoken digits | `n_in=700 n_out=20 num_steps=100 encoding=sequence val_size=800` |
+| WISDM (smartwatch gyroscope) | x, y, z at 20 Hz, 200-sample (10 s) windows, hop 100, z-scored per axis, injected as current | 18 activities | `n_in=3 n_out=18 num_steps=200 encoding=sequence` |
+| MuJoCo InvertedDoublePendulum | 9 observations + bias as input current for K = 8 LIF steps per action | 1 continuous action | separate entry point `neuron_games.rl` |
+
+```bash
+# extra dependencies (Mac / Linux, CPU or MPS):  pip install h5py "gymnasium[mujoco]"
+
+# download + preprocess once (training also does this on first use)
+PYTHONPATH=src python -m neuron_games.temporal_data --dataset SHD   --data-dir ./data/raw
+PYTHONPATH=src python -m neuron_games.temporal_data --dataset WISDM --data-dir ./data/raw
+
+# SHD / WISDM: baseline vs ours (add --device mps on Apple Silicon, cuda on PACE)
+PYTHONPATH=src python -m neuron_games train --dataset SHD   --condition bp_anchor    --epochs 30 --device mps
+PYTHONPATH=src python -m neuron_games train --dataset SHD   --condition three_factor --epochs 30 --device mps
+PYTHONPATH=src python -m neuron_games train --dataset SHD   --condition ng_full      --epochs 30 --device mps
+PYTHONPATH=src python -m neuron_games train --dataset WISDM --condition three_factor --epochs 30 --device mps
+
+# MuJoCo: spiking policy, ours vs BPTT (CPU is fine; the simulator is the bottleneck)
+PYTHONPATH=src python -m neuron_games.rl --rule three_factor --total-steps 1000000 --device cpu
+PYTHONPATH=src python -m neuron_games.rl --rule bptt         --total-steps 1000000 --device cpu
+```
+
+Notes
+- Splits. SHD: official train / test files; validation is 800 recordings drawn
+  from train with the usual seeded split. WISDM: split by subject (last 10
+  subject ids test, 5 before them validation, rest train), so no person is in
+  two splits; normalization statistics come from train only.
+- Data sources. SHD from zenkelab.org (or put `shd_train.h5` / `shd_test.h5` in
+  `data/raw/SHD/`). WISDM from the UCI repository (or extract the release so
+  `data/raw/WISDM/**/raw/watch/gyro/data_*_gyro_watch.txt` exists).
+- The step sweep in `results.json` evaluates the test set on the first
+  25 / 50 / 75 / 100 bins (SHD) or 50 / 100 / 150 / 200 samples (WISDM): how
+  early the network can decide.
+- The network is feed-forward (no recurrent synapses), so SHD numbers are
+  expected below the recurrent-SNN literature (≈ 80–90 %); the comparison that
+  matters is `three_factor` / `ng_full` vs `bp_anchor` on the same network.
+  The three-factor learning rate (2.0, SGD) was tuned on MNIST and has not
+  been re-tuned for these tasks yet.
+- MuJoCo (`src/neuron_games/rl.py`). The policy is K = 8 LIF steps per action,
+  hidden firing rates read out linearly to the action mean, Gaussian
+  exploration. Both rules share the critic (linear on fixed random features,
+  delta rule), GAE advantages, Adam and gradient clipping; only the policy
+  gradient differs. `three_factor` uses e_ij = h_i eps_j with the advantage as
+  third factor and random feedback to the hidden layer, inside
+  `forbid_autograd`. With the feedback matrix set to the readout weights it
+  equals the BPTT gradient exactly (`tests/test_temporal.py`).
+- Tests: `python -m pytest tests/test_temporal.py -v` (synthetic files in the
+  real formats; nothing is downloaded).
+
 ## Log
 
 - 2026-09-07 — Repo initialized; proposal read and summarized; background research started.
@@ -189,3 +247,6 @@ reports and results tables are in `docs/experiments/`.
   traces, learning rule, game step, potential contract, random feedback,
   conditions for Rows 4–7*); scaffolding for V / E / R / credit /
   explainability / ablation split across the team.
+- 2026-12-09 — Temporal tasks: SHD and WISDM loaders (`temporal_data.py`,
+  `--dataset SHD|WISDM`, encoding `sequence`) and a spiking MuJoCo policy
+  (`rl.py`) trained by the three-factor rule or BPTT.

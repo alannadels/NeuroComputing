@@ -4,6 +4,9 @@
     PYTHONPATH=src python -m neuron_games train --condition three_factor --device mps
     PYTHONPATH=src python -m neuron_games train --condition ng_full --beta 1e-3 --mu 1e-4
     PYTHONPATH=src python -m neuron_games train --device mps --epochs 5
+    PYTHONPATH=src python -m neuron_games train --dataset SHD --condition three_factor --device mps
+    PYTHONPATH=src python -m neuron_games train --dataset WISDM --condition bp_anchor --device mps
+    PYTHONPATH=src python -m neuron_games.temporal_data --dataset SHD --data-dir ./data/raw
     PYTHONPATH=src python -m neuron_games eval --ckpt runs/bp_anchor/<ts>/checkpoints/best.pt
 """
 from __future__ import annotations
@@ -21,13 +24,18 @@ from .config import (BARRIERS, CONDITIONS, CREDIT, DIVERSITY, DIVERSITY_FEATURES
 def _add_config_overrides(p: argparse.ArgumentParser) -> None:
     p.add_argument("--condition", choices=sorted(CONDITIONS))
     p.add_argument("--epochs", type=int)
-    p.add_argument("--dataset", help="MNIST | FashionMNIST (aliases: mnist, fashion_mnist)")
+    p.add_argument("--dataset", help="MNIST | FashionMNIST | SHD | WISDM "
+                   "(SHD / WISDM also set n_in, n_out, num_steps and encoding)")
+    p.add_argument("--shd-max-time", dest="shd_max_time", type=float,
+                   help="SHD: seconds of each recording binned into num_steps bins")
+    p.add_argument("--wisdm-hop", dest="wisdm_hop", type=int,
+                   help="WISDM: hop between windows of num_steps samples")
     p.add_argument("--max-train-batches", dest="max_train_batches", type=int,
                    help="stop each epoch after this many batches (0 = full epoch)")
     p.add_argument("--batch-size", dest="batch_size", type=int)
     p.add_argument("--eval-batch-size", dest="eval_batch_size", type=int)
     p.add_argument("--num-steps", dest="num_steps", type=int)
-    p.add_argument("--encoding", choices=["rate", "direct"])
+    p.add_argument("--encoding", choices=["rate", "direct", "sequence"])
     p.add_argument("--task-loss", dest="task_loss", choices=["ce_rate", "ce_count"])
     p.add_argument("--n-hidden", dest="n_hidden", type=int)
     p.add_argument("--alpha", type=float)

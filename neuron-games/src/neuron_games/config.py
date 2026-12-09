@@ -54,9 +54,28 @@ DIVERSITY_KERNELS = ("mci", "vanrossum", "binned", "count", "schoenberg")
 METABOLIC = ("none", "basic")
 BARRIERS = ("none", "quadratic", "log")
 CREDIT = ("none", "eligibility_shapley", "shapley_taylor")
-DATASETS = ("MNIST", "FashionMNIST")          # 28x28 grayscale, 10 classes (proposal §12.1)
+IMAGE_DATASETS = ("MNIST", "FashionMNIST")    # 28x28 grayscale, 10 classes (proposal §12.1)
+# SNN-native temporal datasets (temporal_data.py). Each example is already a
+# sequence [T, C]; encoding "sequence" feeds it to the network unchanged.
+#   SHD:   Spiking Heidelberg Digits, 700 cochlea channels, 20 spoken digits,
+#          spikes binned to num_steps bins over shd_max_time seconds.
+#   WISDM: smartwatch gyroscope (x, y, z) at 20 Hz, 18 activities,
+#          windows of num_steps samples, z-scored per axis, split by subject.
+TEMPORAL_DATASETS = ("SHD", "WISDM")
+DATASETS = IMAGE_DATASETS + TEMPORAL_DATASETS
 DATASET_ALIASES = {"mnist": "MNIST", "fashion_mnist": "FashionMNIST",
-                   "fashionmnist": "FashionMNIST", "fmnist": "FashionMNIST"}
+                   "fashionmnist": "FashionMNIST", "fmnist": "FashionMNIST",
+                   "shd": "SHD", "wisdm": "WISDM"}
+
+# Settings a dataset implies. NGRunConfig.for_condition applies these after
+# the condition preset and before explicit overrides, so `--dataset SHD` alone
+# gives a correctly sized network; any of them can still be overridden.
+DATASET_DEFAULTS: dict[str, dict[str, Any]] = {
+    "SHD": {"n_in": 700, "n_out": 20, "num_steps": 100, "encoding": "sequence",
+            "val_size": 800, "eval_steps": (25, 50, 75, 100)},
+    "WISDM": {"n_in": 3, "n_out": 18, "num_steps": 200, "encoding": "sequence",
+              "eval_steps": (50, 100, 150, 200)},
+}
 
 
 def canonical_dataset(name: str) -> str:
@@ -64,6 +83,11 @@ def canonical_dataset(name: str) -> str:
     if key not in DATASETS:
         raise ValueError(f"unknown dataset {name!r}; known: {list(DATASETS)}")
     return key
+
+
+def dataset_defaults(name: str) -> dict[str, Any]:
+    """Network / input settings implied by a dataset ({} for the image datasets)."""
+    return dict(DATASET_DEFAULTS.get(canonical_dataset(name), {}))
 
 
 @dataclass
@@ -80,9 +104,14 @@ class NGRunConfig:
     bias: bool = False                    # every trainable parameter is a synapse w_ij
 
     # --- Input / task (J) ---
-    dataset: str = "MNIST"                # MNIST | FashionMNIST (aliases: mnist, fashion_mnist)
+    dataset: str = "MNIST"                # MNIST | FashionMNIST | SHD | WISDM
     num_steps: int = 25                   # T: one adaptation window = one presentation
-    encoding: str = "rate"                # rate (Bernoulli) | direct (same pixels each step)
+    encoding: str = "rate"                # rate (Bernoulli) | direct (same pixels each step) | sequence (temporal data)
+    # Temporal datasets only (temporal_data.py)
+    shd_max_time: float = 1.0             # SHD: seconds of each recording binned into num_steps bins
+    wisdm_hop: int = 100                  # WISDM: hop between windows of num_steps samples
+    wisdm_val_subjects: int = 5           # WISDM: subjects held out for validation
+    wisdm_test_subjects: int = 10         # WISDM: subjects held out for test (the last ids)
     task_loss: str = "ce_rate"            # ce_rate (mean_t CE on spk[t]) | ce_count (CE on spike counts)
 
     # --- Learning rule ---
@@ -168,7 +197,18 @@ class NGRunConfig:
         self.dataset = canonical_dataset(self.dataset)
         if self.condition not in CONDITIONS:
             raise ValueError(f"unknown condition {self.condition!r}; known: {sorted(CONDITIONS)}")
-        _check("encoding", self.encoding, ("rate", "direct"))
+        _check("encoding", self.encoding, ("rate", "direct", "sequence"))
+        if self.dataset in TEMPORAL_DATASETS:
+            if self.encoding != "sequence":
+                raise ValueError(f"{self.dataset} is already a sequence; use encoding='sequence'")
+            want = DATASET_DEFAULTS[self.dataset]
+            if (self.n_in, self.n_out) != (want["n_in"], want["n_out"]):
+                raise ValueError(f"{self.dataset} needs n_in={want['n_in']} and n_out={want['n_out']} "
+                                 f"(got {self.n_in}, {self.n_out}); build the config with "
+                                 f"NGRunConfig.for_condition(..., dataset={self.dataset!r})")
+        elif self.encoding == "sequence":
+            raise ValueError("encoding='sequence' is for the temporal datasets "
+                             f"{list(TEMPORAL_DATASETS)}")
         _check("task_loss", self.task_loss, ("ce_rate", "ce_count"))
         _check("learning_rule", self.learning_rule, LEARNING_RULES)
         _check("optimizer", self.optimizer, OPTIMIZERS)
@@ -192,7 +232,8 @@ class NGRunConfig:
     def for_condition(cls, condition: str, **overrides: Any) -> "NGRunConfig":
         if condition not in CONDITION_PRESETS:
             raise ValueError(f"unknown condition {condition!r}; known: {sorted(CONDITIONS)}")
-        return cls(**{"condition": condition, **CONDITION_PRESETS[condition], **overrides})
+        ds = dataset_defaults(overrides["dataset"]) if overrides.get("dataset") else {}
+        return cls(**{"condition": condition, **CONDITION_PRESETS[condition], **ds, **overrides})
 
     @property
     def row(self) -> int:

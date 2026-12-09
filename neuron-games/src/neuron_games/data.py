@@ -1,5 +1,8 @@
 """Dataset loaders, selected by NGRunConfig.dataset.
 
+The temporal datasets (SHD, WISDM) live in temporal_data.py; `loaders_for`
+dispatches to them. The rest of this module covers the image datasets.
+
 Both datasets are 28x28 grayscale with 10 classes, so the 784-128-10 network
 is unchanged. MNIST goes through `neuron_baseline.data.build_loaders`
 unmodified; Fashion-MNIST (proposal §12.1) reuses the same transform, the
@@ -18,7 +21,7 @@ from ._baseline import BASELINE_ROOT  # noqa: F401  (puts neuron_baseline on sys
 from neuron_baseline.data import TUTORIAL_TRANSFORM, _split_indices  # noqa: E402
 from neuron_baseline.data import build_loaders as _mnist_loaders  # noqa: E402
 
-from .config import canonical_dataset
+from .config import TEMPORAL_DATASETS, canonical_dataset
 
 DATASETS = {"MNIST": datasets.MNIST, "FashionMNIST": datasets.FashionMNIST}
 
@@ -52,6 +55,9 @@ def build_loaders(dataset: str, data_dir: str | Path, batch_size: int, eval_batc
 def loaders_for(cfg, pin_memory: bool | None = None) -> dict[str, DataLoader]:
     if pin_memory is None:
         pin_memory = cfg.device.startswith("cuda")
+    if cfg.dataset in TEMPORAL_DATASETS:
+        from .temporal_data import temporal_loaders
+        return temporal_loaders(cfg, pin_memory=pin_memory)
     return build_loaders(cfg.dataset, cfg.data_dir, cfg.batch_size, cfg.eval_batch_size,
                          cfg.val_size, cfg.seed, num_workers=cfg.num_workers,
                          pin_memory=pin_memory)

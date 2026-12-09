@@ -12,3 +12,5 @@ matplotlib==3.11.2
 pytest==9.1.1
 nvidia-ml-py==13.610.43   # GPU energy (NVML); runs without it, energy is then reported as null
 snntorch==1.0.0           # only for two cross-check tests; they skip without it
+h5py>=3.10              # SHD (temporal_data.py)
+gymnasium[mujoco]>=1.0  # MuJoCo InvertedDoublePendulum (rl.py)
