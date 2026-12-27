@@ -1,0 +1,2 @@
+{"task": "SSC", "rule": "bptt", "seed": 1, "epoch": 1, "validation": 0.38423001766204834, "peak_mib": 5800.62109375, "base_mib": 5706.046875, "joules": 1388.2053561657424}
+{"task": "SSC", "rule": "ng", "seed": 1, "epoch": 1, "validation": 0.25889188051223755, "peak_mib": 5864.033203125, "base_mib": 5722.296875, "joules": 548.0793502865697}

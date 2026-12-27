@@ -1,0 +1,19 @@
+{
+  "task": "SHD",
+  "seed": 1,
+  "rule": "temporal",
+  "epochs": 50,
+  "batch": 128,
+  "lr": 0.001,
+  "initial_sha256": "189ee208e4834d9e242cffb362005580bee71580f335fce4f73a4a2c21abc2ca",
+  "sizes": [
+    7356,
+    800,
+    2264
+  ],
+  "energy_hz": 20,
+  "screen": {
+    "epochs": 50,
+    "budget": "temporal"
+  }
+}

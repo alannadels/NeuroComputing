@@ -1,0 +1,8 @@
+# Experiment checksums cover the exact bytes, including original line endings.
+/ng_v1_frozen/** -text
+/ng_continuous/*.py -text
+/recurrent-lif/*.py -text
+/resnet18/*.py -text
+/neuron-games/runs/** -text linguist-generated=true
+*.npy binary
+*.npz binary

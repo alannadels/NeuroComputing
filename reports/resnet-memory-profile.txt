@@ -1,0 +1,20 @@
+10 64 max relative gradient error 0.0005296121235005558
+10 96 max relative gradient error 0.0006659319624304771
+10 128 max relative gradient error 0.0006969856913201511
+10 BP 128 start/head/end [live,peak] MiB [[104.8, 104.8], [679.1, 695.8], [148.6, 728.6]]
+10 Local 64 start/head/end [live,peak] MiB [[148.9, 148.9], [722.2, 742.9], [192.6, 801.7]]
+10 Local 96 start/head/end [live,peak] MiB [[148.9, 148.9], [722.2, 742.9], [194.0, 802.5]]
+10 Local 128 start/head/end [live,peak] MiB [[148.9, 148.9], [722.2, 742.9], [193.5, 812.5]]
+10 Compact 64 start/head/end [live,peak] MiB [[149.5, 149.5], [575.8, 597.8], [195.0, 659.6]]
+10 Compact 96 start/head/end [live,peak] MiB [[149.5, 149.5], [575.8, 597.8], [194.0, 671.8]]
+10 Compact 128 start/head/end [live,peak] MiB [[149.5, 149.5], [575.8, 597.8], [193.8, 702.9]]
+100 64 max relative gradient error 0.0005236429278738797
+100 96 max relative gradient error 0.0006781017291359603
+100 128 max relative gradient error 0.0006125413347035646
+100 BP 128 start/head/end [live,peak] MiB [[105.8, 105.8], [679.1, 695.8], [152.1, 731.5]]
+100 Local 64 start/head/end [live,peak] MiB [[149.4, 149.4], [722.8, 743.5], [193.3, 802.5]]
+100 Local 96 start/head/end [live,peak] MiB [[149.4, 149.4], [722.8, 743.5], [194.7, 803.2]]
+100 Local 128 start/head/end [live,peak] MiB [[149.4, 149.4], [722.8, 743.5], [194.2, 813.3]]
+100 Compact 64 start/head/end [live,peak] MiB [[150.0, 150.0], [576.4, 598.3], [195.7, 660.4]]
+100 Compact 96 start/head/end [live,peak] MiB [[150.0, 150.0], [576.4, 598.3], [194.7, 672.6]]
+100 Compact 128 start/head/end [live,peak] MiB [[150.1, 150.1], [576.4, 598.3], [194.5, 703.7]]

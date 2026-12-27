@@ -1,0 +1,44 @@
+[
+  {
+    "arm": "fast",
+    "fused": true,
+    "counts": [
+      27,
+      29,
+      6,
+      19,
+      4,
+      17,
+      13,
+      19,
+      16,
+      10,
+      15,
+      7
+    ],
+    "parameters": 23,
+    "feedback": 7,
+    "exact": true
+  },
+  {
+    "arm": "priced",
+    "fused": true,
+    "counts": [
+      27,
+      26,
+      6,
+      17,
+      4,
+      15,
+      12,
+      18,
+      15,
+      12,
+      15,
+      7
+    ],
+    "parameters": 23,
+    "feedback": 7,
+    "exact": true
+  }
+]

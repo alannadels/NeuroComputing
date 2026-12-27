@@ -1,0 +1,15 @@
+{"task": "WISDM", "rule": "bptt", "seed": 1, "epoch": 1, "validation": 0.4662659764289856, "peak_mib": 697.29345703125, "base_mib": 77.10498046875, "joules": 884.3494049939648}
+{"task": "WISDM", "rule": "bptt", "seed": 1, "epoch": 2, "validation": 0.5353869199752808, "peak_mib": 697.34423828125, "base_mib": 96.3740234375, "joules": 1792.6089035564066}
+{"task": "WISDM", "rule": "bptt", "seed": 1, "epoch": 3, "validation": 0.5654395222663879, "peak_mib": 697.34423828125, "base_mib": 96.3740234375, "joules": 2700.5873060498066}
+{"task": "WISDM", "rule": "bptt", "seed": 1, "epoch": 4, "validation": 0.6022539734840393, "peak_mib": 697.34423828125, "base_mib": 96.3740234375, "joules": 3620.419570163931}
+{"task": "WISDM", "rule": "bptt", "seed": 1, "epoch": 5, "validation": 0.616378664970398, "peak_mib": 697.34423828125, "base_mib": 96.3740234375, "joules": 4541.367529537472}
+{"task": "WISDM", "rule": "ng", "seed": 1, "epoch": 1, "validation": 0.3074380159378052, "peak_mib": 649.61083984375, "base_mib": 94.35498046875, "joules": 439.7819907060445}
+{"task": "WISDM", "rule": "ng", "seed": 1, "epoch": 2, "validation": 0.41472578048706055, "peak_mib": 649.66162109375, "base_mib": 96.52685546875, "joules": 881.0280805252162}
+{"task": "WISDM", "rule": "ng", "seed": 1, "epoch": 3, "validation": 0.44703230261802673, "peak_mib": 649.66162109375, "base_mib": 96.52685546875, "joules": 1322.1165124029833}
+{"task": "WISDM", "rule": "ng", "seed": 1, "epoch": 4, "validation": 0.4830954074859619, "peak_mib": 649.66162109375, "base_mib": 96.52685546875, "joules": 1766.7152128798148}
+{"task": "WISDM", "rule": "ng", "seed": 1, "epoch": 5, "validation": 0.5135987997055054, "peak_mib": 649.66162109375, "base_mib": 96.52685546875, "joules": 2212.305030976089}
+{"task": "WISDM", "rule": "aligned", "seed": 1, "epoch": 1, "validation": 0.2904582917690277, "peak_mib": 649.61083984375, "base_mib": 94.35498046875, "joules": 445.15078684542857}
+{"task": "WISDM", "rule": "aligned", "seed": 1, "epoch": 2, "validation": 0.4148760437965393, "peak_mib": 649.66162109375, "base_mib": 96.52685546875, "joules": 896.6328955903464}
+{"task": "WISDM", "rule": "aligned", "seed": 1, "epoch": 3, "validation": 0.4075131416320801, "peak_mib": 649.66162109375, "base_mib": 96.52685546875, "joules": 1347.2619868751447}
+{"task": "WISDM", "rule": "aligned", "seed": 1, "epoch": 4, "validation": 0.40691208839416504, "peak_mib": 649.66162109375, "base_mib": 96.52685546875, "joules": 1815.849839577686}
+{"task": "WISDM", "rule": "aligned", "seed": 1, "epoch": 5, "validation": 0.4452291429042816, "peak_mib": 649.66162109375, "base_mib": 96.52685546875, "joules": 2281.792368071538}

@@ -1,0 +1,58 @@
+{
+  "checkpoint": "neuron-games\\runs\\vgg8b-v3-20261225-150811\\fixed_head\\final.pt",
+  "state_sha256": "b58cc523c39aea70f0171e1e4d3ff64b02a09738195c90228384cbcd36509cb0",
+  "group_seed": 417,
+  "pairs": 48,
+  "batch": 32,
+  "groups": 16,
+  "eta": 0.05,
+  "mean": {
+    "origin": 0.10154098661758369,
+    "ordinary": 0.10138436541676689,
+    "game": 0.10152673608447738,
+    "matched": 0.1015011471653351,
+    "gain": 0.07986811787581868,
+    "gain_sd": 0.21428554332783914,
+    "scalar": 0.29142752277125683,
+    "flip_count": 0.3333333333333333,
+    "useful_alone": 143.75,
+    "stable_error": 2.079762656617068e-06
+  },
+  "max_projected_residual": 3.842667755410423e-05,
+  "comparisons": [
+    {
+      "reference": "origin",
+      "mean_improvement_nats": 1.4250533106306145e-05,
+      "wins": 28,
+      "paired_bootstrap_95": [
+        -1.5011870771004407e-05,
+        4.358331858693503e-05
+      ]
+    },
+    {
+      "reference": "ordinary",
+      "mean_improvement_nats": -0.00014237066771047072,
+      "wins": 18,
+      "paired_bootstrap_95": [
+        -0.00029500345741128735,
+        1.0449793336028702e-05
+      ]
+    },
+    {
+      "reference": "matched",
+      "mean_improvement_nats": -2.558891914226418e-05,
+      "wins": 17,
+      "paired_bootstrap_95": [
+        -5.806896429798603e-05,
+        6.818940370554787e-06
+      ]
+    }
+  ],
+  "count": 5760,
+  "negative_truth": 0.9911458333333333,
+  "negative_prediction": 0.9998263888888889,
+  "sign_accuracy": 0.9913194444444444,
+  "balanced_sign_accuracy": 0.5098039215686274,
+  "fraction_flips": 0.001388888888888889,
+  "median_within_batch_corr": 0.8587447434597292
+}

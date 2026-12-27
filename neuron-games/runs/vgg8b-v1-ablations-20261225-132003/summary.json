@@ -1,0 +1,199 @@
+{
+  "b32_s7_v1": {
+    "target": 0.915,
+    "hit": {
+      "epoch": 50,
+      "val": 0.9202,
+      "rolling": 0.9168666666666666,
+      "kj": 83.75715618306252,
+      "pmac": 3.914222387073024,
+      "mib": 471.78369140625,
+      "sec": 332.7132553961128
+    },
+    "final": {
+      "epoch": 50,
+      "val": 0.9202,
+      "rolling": 0.9168666666666666,
+      "kj": 83.75715618306252,
+      "pmac": 3.914222387073024,
+      "mib": 471.78369140625,
+      "sec": 332.7132553961128
+    },
+    "best": 0.9168666666666666,
+    "test": 0.9181,
+    "config": {
+      "seed": 7,
+      "arch": "vgg",
+      "ds": "cifar10",
+      "lr": 0.1,
+      "mom": 0.9,
+      "warm": 0,
+      "epochs": 50,
+      "init": "independent",
+      "decay": 0.0001,
+      "scale": false,
+      "mode": "current",
+      "batch": 32,
+      "shared": 15,
+      "reward": "power",
+      "native": true,
+      "arm": "v1"
+    }
+  },
+  "b32_s7_bp": {
+    "target": 0.915,
+    "hit": {
+      "epoch": 44,
+      "val": 0.9208,
+      "rolling": 0.9169333333333333,
+      "kj": 97.71946689356943,
+      "pmac": 5.632219422719999,
+      "mib": 492.84228515625,
+      "sec": 362.37163809966296
+    },
+    "final": {
+      "epoch": 50,
+      "val": 0.9318,
+      "rolling": 0.931,
+      "kj": 111.01190043994151,
+      "pmac": 6.400249343999997,
+      "mib": 492.84228515625,
+      "sec": 412.0618289997801
+    },
+    "best": 0.931,
+    "test": 0.9331,
+    "config": {
+      "seed": 7,
+      "arch": "vgg",
+      "ds": "cifar10",
+      "lr": 0.1,
+      "mom": 0.9,
+      "warm": 0,
+      "epochs": 50,
+      "init": "independent",
+      "decay": 0.0001,
+      "scale": false,
+      "mode": "bp",
+      "batch": 32,
+      "shared": 0,
+      "reward": "power",
+      "native": true,
+      "arm": "bp"
+    }
+  },
+  "b32_s7_bp_exact": {
+    "target": 0.915,
+    "hit": null,
+    "final": {
+      "epoch": 50,
+      "val": 0.107,
+      "rolling": 0.11973333333333332,
+      "kj": 110.92629149313936,
+      "pmac": 6.400249343999997,
+      "mib": 492.84228515625,
+      "sec": 438.26506449561566
+    },
+    "best": 0.32193333333333335,
+    "test": 0.1,
+    "config": {
+      "seed": 7,
+      "arch": "vgg",
+      "ds": "cifar10",
+      "lr": 0.1,
+      "mom": 0.9,
+      "warm": 0,
+      "epochs": 50,
+      "init": "independent",
+      "decay": 0.0001,
+      "scale": false,
+      "mode": "bp",
+      "batch": 32,
+      "shared": 0,
+      "reward": "power",
+      "native": true,
+      "arm": "bp_exact"
+    }
+  },
+  "b32_s7_sym_exact": {
+    "target": 0.915,
+    "hit": {
+      "epoch": 50,
+      "val": 0.9192,
+      "rolling": 0.9167333333333333,
+      "kj": 81.602524728618,
+      "pmac": 3.914222387073024,
+      "mib": 433.75732421875,
+      "sec": 315.8721390981227
+    },
+    "final": {
+      "epoch": 50,
+      "val": 0.9192,
+      "rolling": 0.9167333333333333,
+      "kj": 81.602524728618,
+      "pmac": 3.914222387073024,
+      "mib": 433.75732421875,
+      "sec": 315.8721390981227
+    },
+    "best": 0.9167333333333333,
+    "test": 0.9155,
+    "config": {
+      "seed": 7,
+      "arch": "vgg",
+      "ds": "cifar10",
+      "lr": 0.1,
+      "mom": 0.9,
+      "warm": 0,
+      "epochs": 50,
+      "init": "independent",
+      "decay": 0.0001,
+      "scale": false,
+      "mode": "sym",
+      "batch": 32,
+      "shared": 0,
+      "reward": "power",
+      "native": true,
+      "arm": "sym_exact"
+    }
+  },
+  "b32_s7_kp_fixed": {
+    "target": 0.915,
+    "hit": {
+      "epoch": 50,
+      "val": 0.9182,
+      "rolling": 0.9150666666666667,
+      "kj": 81.0974519644068,
+      "pmac": 3.9142223870730244,
+      "mib": 399.5419921875,
+      "sec": 315.0757531989366
+    },
+    "final": {
+      "epoch": 50,
+      "val": 0.9182,
+      "rolling": 0.9150666666666667,
+      "kj": 81.0974519644068,
+      "pmac": 3.9142223870730244,
+      "mib": 399.5419921875,
+      "sec": 315.0757531989366
+    },
+    "best": 0.9150666666666667,
+    "test": 0.9185,
+    "config": {
+      "seed": 7,
+      "arch": "vgg",
+      "ds": "cifar10",
+      "lr": 0.1,
+      "mom": 0.9,
+      "warm": 0,
+      "epochs": 50,
+      "init": "independent",
+      "decay": 0.0001,
+      "scale": false,
+      "mode": "current",
+      "batch": 32,
+      "shared": 0,
+      "reward": "power",
+      "native": true,
+      "arm": "kp_fixed"
+    }
+  }
+}

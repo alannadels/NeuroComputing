@@ -1,0 +1,12 @@
+{
+  "algebra": true,
+  "selector": true,
+  "first_logits": true,
+  "finite_gradients": true,
+  "contraction": true,
+  "arms": [
+    "joint",
+    "admission",
+    "feedback"
+  ]
+}

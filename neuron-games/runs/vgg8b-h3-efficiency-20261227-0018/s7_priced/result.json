@@ -1,0 +1,98 @@
+{
+  "config": {
+    "arch": "vgg",
+    "ds": "cifar10",
+    "native": true,
+    "seed": 7,
+    "batch": 32,
+    "epochs": 50,
+    "lr": 0.1,
+    "mom": 0.9,
+    "mode": "kp",
+    "decay": 0.0001,
+    "arm": "priced",
+    "q": 3,
+    "full_classifier": true,
+    "confirm": true,
+    "source": {
+      "h3_ablation_game": "082664695077F76DD7DBCDFDDA6C0D4D9BECB121669AD9538249C72D27A95891",
+      "h3_ablation_train": "77218B1496A5D5BC6AD6D57E6477CBABB42BBD75747145A3731614730950848E",
+      "h3_compact": "4FF13BAA6BC06EB6C8CFA83C746DF8E472CF06CB362FBB6DF5C1691BDDE17777",
+      "h3_compact_cuda": "9FFCA615D43ED6C1DB72823D6EC34CD073398D91B4E75C081326AA9FBE992188",
+      "h3_power": "77F7D4235EF0B8E3AF71079661DE1E0C13CF7589A1A19EFCD4AB64E330979D06",
+      "h2_shared": "FD291F8C92F3AB521FE01CE5FC556F4738B889E15911D88ABDB862C13FD01C3B",
+      "h2": "D6F601030B1B0C7DD012091154030CD057E3506F3525424300FAF9A6DD275F58",
+      "kp_clocks": "C6509305D482C56DF4588376810E72E573C679FCC10B88F50431BC8AE38EBB6E",
+      "h3_efficiency": "AB08F1F176E824217692ECB12E95B1A87F7811ED1881580E718B82E389DA285A",
+      "h3_price": "876676A75DB8BF5F095977078DB2B9B82333D2E6DA8E73B5A3109E5007F69256",
+      "h3_efficiency_trial": "C478FF67E548FCD7F7789D279C1ADDC891A334FC1142C29AEACB6B3847F51A55",
+      "h3_efficiency_test": "98E4DA42EE76B511CBD8715945AA0E6A34DDCF3FD5BDBA5290B1A44EF3E31C26"
+    },
+    "initial": "b77c8aaf94376eea3455c7b6a57147ecada009a21edc176c33c9e7877180ec0a",
+    "gpu": "NVIDIA GeForce RTX 5080",
+    "torch": "2.11.0+cu128",
+    "forward": 949364736,
+    "parent": "h3_kp",
+    "execution": "CUDA graph for the full classifier and optional selector",
+    "price": {
+      "batch": 32,
+      "gpu": "RTX 5080",
+      "profile_sha256": "f0b81a1c84ecb1a04ef1704e7efb2b8e944f48c0947ee8e0f09362559caa89d0",
+      "fit": {
+        "intercept_J": 0.719312474751349,
+        "linear_J": 0.0404868809151137,
+        "quadratic_J": -0.000414806394707638,
+        "gamma": 0.48777302837385855,
+        "rmse_J": 0.023038873721953547,
+        "observations": 18
+      },
+      "ascending": {
+        "intercept_J": 0.6766454807677299,
+        "linear_J": 0.0434432073452531,
+        "quadratic_J": -0.00046625810826691187,
+        "gamma": 0.523096684358867,
+        "rmse_J": 0.013918318242501582,
+        "observations": 9
+      },
+      "descending": {
+        "intercept_J": 0.7619794687349696,
+        "linear_J": 0.03753055448497423,
+        "quadratic_J": -0.0003633546811483637,
+        "gamma": 0.4488768836402876,
+        "rmse_J": 0.020722148291399522,
+        "observations": 9
+      },
+      "rule": "1 + gamma * (1 - mean(p_h3)); normalize the variable cost per row at full load",
+      "tail": "apply the same dimensionless utilization curve to the 8-row tail"
+    }
+  },
+  "final": {
+    "epoch": 50,
+    "steps": 1407,
+    "lr": 9.866357858642206e-05,
+    "val": 0.917,
+    "rolling": 0.9158,
+    "kj": 83.76838009777819,
+    "sec": 329.669306400232,
+    "mib": 496.40087890625,
+    "pmac": 3.961949431938867,
+    "extra_macs": 212826026,
+    "order": "9571f1beaf84bea2997eded470ce447c82a7fb7fe087b06b1b600fcef19b35f7",
+    "rows": [
+      9.796019900497512,
+      9.796019900497512,
+      9.796019900497512,
+      9.796019900497512,
+      9.796019900497512,
+      9.796019900497512,
+      31.982942430703623
+    ],
+    "selected": 13783,
+    "participation": 0.3062888888888889,
+    "zero": 0,
+    "one": 0,
+    "min_k": 2,
+    "max_k": 20
+  },
+  "test": 0.9187
+}

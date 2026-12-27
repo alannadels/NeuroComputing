@@ -1,0 +1,14 @@
+{
+  "reference": "neuron-games\\runs\\vgg8b-h3-20261226-1430\\b32_s7_h3",
+  "order": [
+    3,
+    4,
+    1
+  ],
+  "batch": 32,
+  "seed": 7,
+  "epochs": 50,
+  "selection": "Compare final three-epoch validation means against BP, then energy among qualifying arms. Report all final test scores separately.",
+  "reference_q": 2,
+  "source": "77F7D4235EF0B8E3AF71079661DE1E0C13CF7589A1A19EFCD4AB64E330979D06"
+}

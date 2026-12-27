@@ -1,0 +1,55 @@
+{
+  "config": {
+    "seed": 7,
+    "arch": "vgg",
+    "ds": "cifar10",
+    "lr": 0.1,
+    "mom": 0.9,
+    "warm": 0,
+    "epochs": 5,
+    "init": "independent",
+    "decay": 0.0001,
+    "scale": false,
+    "mode": "bp",
+    "batch": 32,
+    "shared": 0,
+    "reward": "power",
+    "native": true,
+    "arm": "bp_norm",
+    "horizon": 50,
+    "confirm": false,
+    "rates": [
+      2.500093755469126e-05,
+      0.0001
+    ],
+    "source": {
+      "kp_clocks": "C6509305D482C56DF4588376810E72E573C679FCC10B88F50431BC8AE38EBB6E",
+      "kp_trial": "33F26E04B155BF656EA5CB6F8C6184A101E15A54679EF946D396EBE5DECEF3F5"
+    }
+  },
+  "final": {
+    "epoch": 5,
+    "steps": 1407,
+    "lr": 0.09842915805643156,
+    "val": 0.773,
+    "rolling": 0.7390666666666666,
+    "kj": 11.304229716522148,
+    "sec": 42.20417149923742,
+    "mib": 492.84375,
+    "pmac": 0.6400249344,
+    "extra_macs": 0,
+    "order": "1ad0827f9e50139b2369bed5e6472055c83db2a0da1318250377d4135f32fbb7",
+    "rows": [
+      31.982942430703623,
+      31.982942430703623,
+      31.982942430703623,
+      31.982942430703623,
+      31.982942430703623,
+      31.982942430703623,
+      31.982942430703623
+    ]
+  },
+  "hit": null,
+  "test": null,
+  "best": 0.7390666666666666
+}

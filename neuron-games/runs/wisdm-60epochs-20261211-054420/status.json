@@ -1,0 +1,6 @@
+{
+  "state": "stopped_invalid_energy_counter",
+  "pid": 82992,
+  "started_utc": "2026-12-11T05:45:51.477349+00:00",
+  "reason": "Cumulative counter implied 1318 W while power readings were about 68 W and board limit was 360 W."
+}

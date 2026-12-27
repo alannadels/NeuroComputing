@@ -1,0 +1,6 @@
+{"seed": 1, "arm": "bp", "epoch": 1, "joules": 400.4663459941242, "peak_mib": 445.90234375, "validation": 0.2304, "rows": 44928, "seen": 44928, "macs": 345231360.0}
+{"seed": 1, "arm": "bp", "epoch": 2, "joules": 501.86758360640243, "peak_mib": 445.90283203125, "validation": 0.2564, "rows": 44928, "seen": 44928, "macs": 345231360.0}
+{"seed": 1, "arm": "bp", "epoch": 3, "joules": 468.57064049926566, "peak_mib": 445.90283203125, "validation": 0.2734, "rows": 44928, "seen": 44928, "macs": 345231360.0}
+{"seed": 1, "arm": "ng", "epoch": 1, "joules": 404.8500938544469, "peak_mib": 479.14013671875, "validation": 0.2696, "rows": 37728, "seen": 44928, "macs": 308489452.3076923}
+{"seed": 1, "arm": "ng", "epoch": 2, "joules": 401.82748340470255, "peak_mib": 479.140625, "validation": 0.2848, "rows": 27936, "seen": 44928, "macs": 258520457.84615386}
+{"seed": 1, "arm": "ng", "epoch": 3, "joules": 372.66432501194845, "peak_mib": 479.140625, "validation": 0.2802, "rows": 24192, "seen": 44928, "macs": 239414665.84615386}

@@ -1,0 +1,26 @@
+{
+  "dataset": "cifar100",
+  "arm": "ng",
+  "seed": 1,
+  "energy_j": 1163.1760257846277,
+  "peak_mib": 950.25,
+  "mmac": 1387.344896,
+  "validation": 0.1044,
+  "phases": {
+    "64": {
+      "forward": 891.96,
+      "backward": 950.99,
+      "optimizer": 340.28
+    },
+    "96": {
+      "forward": 891.96,
+      "backward": 951.5,
+      "optimizer": 341.28
+    },
+    "128": {
+      "forward": 891.98,
+      "backward": 961.53,
+      "optimizer": 339.54
+    }
+  }
+}

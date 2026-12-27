@@ -1,0 +1,6 @@
+{"task": "SHD", "rule": "bptt", "seed": 1, "epoch": 1, "validation": 0.3812499940395355, "peak_mib": 2868.89697265625, "base_mib": 2791.5263671875, "joules": 133.59778048769476}
+{"task": "SHD", "rule": "bptt", "seed": 1, "epoch": 2, "validation": 0.5987499952316284, "peak_mib": 2868.9033203125, "base_mib": 2816.978515625, "joules": 272.3994664607815}
+{"task": "SHD", "rule": "ng", "seed": 1, "epoch": 1, "validation": 0.08249999582767487, "peak_mib": 2940.8310546875, "base_mib": 2799.6513671875, "joules": 47.913836615657445}
+{"task": "SHD", "rule": "ng", "seed": 1, "epoch": 2, "validation": 0.2549999952316284, "peak_mib": 2940.83740234375, "base_mib": 2817.01708984375, "joules": 98.21189319083376}
+{"task": "SHD", "rule": "reverse", "seed": 1, "epoch": 1, "validation": 0.08624999970197678, "peak_mib": 2872.8759765625, "base_mib": 2799.6513671875, "joules": 52.392508575703026}
+{"task": "SHD", "rule": "reverse", "seed": 1, "epoch": 2, "validation": 0.24374999105930328, "peak_mib": 2872.88232421875, "base_mib": 2817.01708984375, "joules": 100.0518775783591}

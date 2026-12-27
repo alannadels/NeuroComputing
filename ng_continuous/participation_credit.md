@@ -1,0 +1,41 @@
+# Neuron Games — how much is one more learning example worth?
+
+## What failed in the native-batch experiment
+
+At VGG8B CIFAR-10 batch 80, seed 4, the marginal controller used 99.8% of dense backward affine MACs. Its final test score was 93.28% vs 92.99% for BP, with 108.44 vs 104.31 training kJ. These are descriptive single-seed results. No hyperparameters should be selected on test accuracy.
+
+The controller sets τ = 1 + CV² / 0.1² using the root mean square (RMS) of a sampled teaching signal per example. This estimates the sample requirement for a relative precision goal on **mean strength** under independent sampling. BatchNorm couples examples and a strong signal can be redundant. The statistic supplies no estimate of the accuracy benefit of a particular update.
+
+The actual finite-batch benefit implemented in marginal.py is
+G(k) = A (1 − exp(−k/τ)) / (1 − exp(−B/τ)).
+At k = B its slope times B is A x / expm1(x), x = B/τ.
+As τ grows this tends to A. Meanwhile normalized prices have a ceiling of 0.11 each. With mean-normalized costs the mean combined charge is at most 0.22. At epoch 34, B = 80 and τ = 560–1139, the slope factor x / expm1(x) was 0.93–0.97. With A near 1, this strongly favors full participation. Inspect individual layers and nesting before inferring individual choices. The normalized curve and bounded prices both contribute.
+
+## Design evidence and limits
+
+- [Gerstner et al., 2018](https://arxiv.org/abs/1801.05219) review local eligibility followed by a delayed third factor. [Schultz, Dayan and Montague, 1997](https://pubmed.ncbi.nlm.nih.gov/9054347/) motivate prediction error as a learning signal. Use a local record of an allocation decision and a later surprise in training performance. This is a design analogy. Neither paper establishes a neural batch controller.
+- [Sajikumar et al., 2014](https://pmc.ncbi.nlm.nih.gov/articles/PMC4143050/) found competition for plasticity-related proteins in a synaptic tagging and capture experiment. Use the idea of limited resources, without importing a winner-take-all rule.
+- [Fiete and Seung, 2006](https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.97.048104) estimate credit with perturbations. [Lansdell and Kording, 2023](https://pubmed.ncbi.nlm.nih.gov/37014913/) study causal estimation from spike thresholds. The NG intervention is on learning counts alone. No activity or spike perturbations are needed.
+- [Kelly, Maulloo and Tan, 1998](https://www.statslab.cam.ac.uk/~fpk1/rate.html) motivate shadow prices for shared constraints. [Wolpert and Tumer](https://arxiv.org/abs/cs/9908014) and [COMA](https://arxiv.org/abs/1705.08926) motivate measuring an agent’s contribution with other decisions held fixed. A price-taking controller is resource allocation. There is no truthfulness or incentive-compatibility theorem here.
+- [Bollapragada et al.](https://arxiv.org/abs/1710.11258) study directional tests for adaptive sampling. [McCandlish et al.](https://arxiv.org/abs/1812.06162) study gradient noise and useful batch scale. Their gradients differ from transported KP teaching signals. [Katharopoulos and Fleuret](https://proceedings.mlr.press/v80/katharopoulos18a.html) explicitly estimate when sampling is worth its overhead. [Selective Backprop](https://arxiv.org/abs/1910.00762) selects examples using current predictions, whereas here previous learning history determines counts before the next batch.
+- [Flaxman et al.](https://www.microsoft.com/en-us/research/wp-content/uploads/2016/11/2005-Online_Convex_Optimization_in_the_Bandit_Setting.pdf) motivate one-observation randomized estimates. Nonstationary KP dynamics, integer allocations and momentum preclude assuming the same guarantees.
+
+## Proposed signal — randomized participation credit
+
+Keep the forward network, KP displacement, prefix eligibility buffers and native B. Keep separate synaptic eligibility and decision statistics. The latter need only a few numbers per layer. Use one controller.
+
+1. Before a short window choose one feasible coordinate or tied contiguous block J in the sorted counts. At a tie, a suffix may move up or a prefix down. Choose two feasible neighboring counts k⁻, k⁺ in [1,B], enumerating no global ratios. Hold the other counts fixed. At an endpoint use an inward comparison. Skip a comparison with no feasible change. Log the actual change in all affected rows. If B changes, map the policy fractions to the actual B and cost the realized counts.
+2. Flip an independent fair sign z to choose plus or minus. Retain J, z and the difference in realized resource use between the two legal actions. This is the decision tag. No extra network evaluation.
+3. Before choosing the sign predict the next observation loss b using only past training windows, learning rate and training age. Observe mean full-batch cross entropy L on the next fresh training batches using ordinary logits, with no gradients. The loss from the forward that preceded the action cannot measure its effect. Keep subsequent actions fixed during this short observation window. Delayed credit is noisy, especially with momentum. Use disjoint windows initially.
+4. The observed benefit estimate is D = 2 z (b − L). Conditional on history and random sign, its expectation is E[L⁻ − L⁺]. This is a short-horizon randomized contrast averaged over trials. It cannot recover both potential outcomes on a single step. The baseline cancels in expectation only if independent of the sign conditional on history. Track uncertainty across blocks, e.g. with a block bootstrap across independent runs.
+5. Net benefit is D − λC ΔC − λM ΔM. Use analytic incremental learning MACs and saved bytes for J, including transport to earlier layers. For a tied block, credit the block. Prices and D must use compatible units. Normalize C and M by full native learning costs. For a specified resource envelope use λ ← max(0, λ + η (usage − budget)) separately for each resource. Without a specified budget use a disclosed cost tradeoff or a matched-cost frontier. A resource constraint cannot be learned from signal magnitudes alone. Saved bytes are a proxy for memory. Always measure actual peak allocation and joules.
+6. Adjust the center using a smoothed signed contrast divided by changed rows, with bounded step size and nested feasibility. Record uncertainty. A persistent global bias toward lower work with indistinguishable loss is an intended consequence of charging resources. No inference of a unique optimum is justified.
+
+## Cheapest falsification before another sweep
+
+Use training-only snapshots from early, middle and late phases. Fork weights, BN buffers, KP tensors, momentum, augmentation and RNG state in an offline diagnostic. Replay the same batches with plus and minus counts for one block, then compare performance on identical fresh training batches. Repeat across blocks and snapshots. Diagnostic forks cost extra and must be reported separately. Never use validation or test data as training reward.
+
+Compare the observed loss difference against (1) the existing RMS utility prediction, (2) a directional estimate, and (3) the randomized contrast aggregated over comparable independent windows. For (2), estimate agreement of disjoint half-prefix local weight updates in a small fixed random projection. Use presynaptic eligibility times teaching signal, not teaching RMS alone. High agreement suggests redundancy. Low agreement may mean noise or a rare useful direction. Accept only if it predicts held-out paired benefit after probe cost. Never compute both full half-updates in the timed algorithm without charging for them.
+
+First control for price calibration using the existing RMS controller at matched average costs. Compare fixed nested counts, shuffled schedules preserving totals, randomized credit, KP full participation and ordinary BP. A symmetric transport replay isolates KP. Use the same native batches, equal optimizer schedules and tuning budgets, and paired seeds. Compare 50-epoch accuracy, energy and PMAC to 91.5% trailing validation, actual peak memory and accuracy at common budgets. Record misses. If the credit signal cannot outperform fixed or shuffled participation, retain the simpler baseline and do not claim a learned allocation advantage.
+

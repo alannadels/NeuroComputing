@@ -1,0 +1,20 @@
+{
+  "architecture": "Mobile",
+  "dataset": "cifar100",
+  "arm": "bp",
+  "seed": 3,
+  "epochs": 200,
+  "initial": "a4d409bca68fce4bd4d68d57a1c3c58b9429e435469bd8178b5251918ac30c19",
+  "forward_macs": 88091648,
+  "first_macs": 884736,
+  "batch": 128,
+  "lr": 0.1,
+  "momentum": 0.9,
+  "decay": 0.0001,
+  "torch": "2.11.0+cu128",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "test": 0.7584,
+  "kj": 364.4004531970007,
+  "peak_mib": 2544.013671875,
+  "mmac": 263.390208
+}

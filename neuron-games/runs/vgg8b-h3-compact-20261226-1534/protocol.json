@@ -1,0 +1,20 @@
+{
+  "arch": "VGG8B",
+  "dataset": "CIFAR-10",
+  "batch": 32,
+  "epochs": 50,
+  "seed": 7,
+  "order": [
+    3,
+    2
+  ],
+  "changes": [
+    "compact traces",
+    "GPU selection"
+  ],
+  "controls": [
+    "neuron-games\\runs\\vgg8b-h3-20261226-1430\\b32_s7_h3",
+    "neuron-games\\runs\\vgg8b-h3-power-20261226-1458\\b32_s7_h3_q3"
+  ],
+  "criterion": "Report both settings at epoch 50 against original H3 at the same q, BP, and fixed KP. No tuning or early stopping."
+}

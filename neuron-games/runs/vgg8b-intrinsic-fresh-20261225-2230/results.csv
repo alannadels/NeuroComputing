@@ -1,0 +1,2 @@
+name,epochs,validation_pct,rolling_pct,test_pct,kj,pmac,peak_mib,sec,hit915
+b32_s7_kp_game,50,87.54,87.2933,86.9,80.27717105792198,3.9084355594684164,403.240234375,327.55276639945805,

@@ -1,0 +1,19 @@
+{
+  "dataset": "cifar10",
+  "arm": "bp",
+  "seed": 1,
+  "epochs": 50,
+  "initial": "291ece8fd4e0df8d8081113b79af6833273c86d7e3e56ca35857805712011cab",
+  "forward_macs": 555422720,
+  "first_macs": 1769472,
+  "batch": 128,
+  "lr": 0.1,
+  "momentum": 0.9,
+  "decay": 0.0001,
+  "torch": "2.11.0+cu128",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "test": 0.9218,
+  "kj": 77.0646483285849,
+  "peak_mib": 878.23046875,
+  "mmac": 1664.498688
+}

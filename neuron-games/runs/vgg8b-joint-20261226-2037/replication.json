@@ -1,0 +1,8 @@
+{
+  "extend_to": [
+    8,
+    9
+  ],
+  "basis": "The first 30 epochs show very few direct mask changes. Repeat on the two matched seeds to measure whether any performance effect is consistent before interpreting the pilot. Keep all formula and cost choices frozen.",
+  "additional_hyperparameter_search": false
+}

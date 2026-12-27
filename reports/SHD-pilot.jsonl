@@ -1,0 +1,2 @@
+{"task": "SHD", "rule": "bptt", "seed": 1, "epoch": 1, "validation": 0.3812499940395355, "peak_mib": 2868.89697265625, "base_mib": 2783.4013671875, "joules": 157.9310966955679}
+{"task": "SHD", "rule": "ng", "seed": 1, "epoch": 1, "validation": 0.08249999582767487, "peak_mib": 2940.8310546875, "base_mib": 2799.6513671875, "joules": 54.39450131621678}

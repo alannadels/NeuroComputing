@@ -1,0 +1,15 @@
+{
+  "dataset": "cifar100",
+  "arm": "ng",
+  "seed": 3,
+  "epochs": 200,
+  "initial": "daf9ff03898f539938594d3f9575be50145fa2eeb9a849b96ca0a10a678104e8",
+  "forward_macs": 555468800,
+  "first_macs": 1769472,
+  "batch": 128,
+  "lr": 0.1,
+  "momentum": 0.9,
+  "decay": 0.0001,
+  "torch": "2.11.0+cu128",
+  "gpu": "NVIDIA GeForce RTX 5080"
+}

@@ -1,0 +1,41 @@
+{
+  "target": 0.915,
+  "hit": {
+    "epoch": 49,
+    "val": 0.9214,
+    "rolling": 0.9194666666666667,
+    "kj": 79.77011603104319,
+    "pmac": 3.964378570277216,
+    "mib": 397.2509765625,
+    "sec": 313.67542070057243
+  },
+  "final": {
+    "epoch": 50,
+    "val": 0.9244,
+    "rolling": 0.9222,
+    "kj": 81.38825768836345,
+    "pmac": 4.045521340132128,
+    "mib": 397.2509765625,
+    "sec": 320.04724590014666
+  },
+  "best": 0.9222,
+  "test": 0.9201,
+  "config": {
+    "seed": 7,
+    "arch": "vgg",
+    "ds": "cifar10",
+    "lr": 0.1,
+    "mom": 0.9,
+    "warm": 0,
+    "epochs": 50,
+    "init": "independent",
+    "decay": 0.0001,
+    "scale": false,
+    "mode": "current",
+    "batch": 32,
+    "shared": 0,
+    "reward": "power",
+    "native": true,
+    "arm": "no_competition"
+  }
+}

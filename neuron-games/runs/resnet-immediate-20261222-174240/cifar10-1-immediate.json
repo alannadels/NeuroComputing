@@ -1,0 +1,23 @@
+{
+  "dataset": "cifar10",
+  "arm": "immediate",
+  "seed": 1,
+  "energy_j": 1006.1083560174502,
+  "peak_mib": 933.44873046875,
+  "mmac": 1223.7120853333336,
+  "validation": 0.2876,
+  "phases": {
+    "64": {
+      "forward": 890.18,
+      "backward_with_updates": 933.45
+    },
+    "96": {
+      "forward": 890.18,
+      "backward_with_updates": 927.45
+    },
+    "128": {
+      "forward": 890.18,
+      "backward_with_updates": 924.18
+    }
+  }
+}

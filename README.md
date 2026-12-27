@@ -1,5 +1,9 @@
 # haag-mukhopadhyay-cddm
 
+**[Start here for Neuron Games and adaptive H3](NEURON_GAMES_HANDOFF.md)** on
+`ng/continuous-neuron-games`. The handoff covers the learning rule, the
+fixed-count ablation, verified results, setup and next experiments.
+
 Workspace repo for the **Mukhopadhyay CDDM** research effort.
 
 ## Proposal

@@ -1,0 +1,3 @@
+{"task": "WISDM", "rule": "bptt", "seed": 1, "epoch": 1, "validation": 0.4662659764289856, "peak_mib": 697.29345703125, "base_mib": 77.10498046875, "joules": 889.5742469382893}
+{"task": "WISDM", "rule": "ng", "seed": 1, "epoch": 1, "validation": 0.3074380159378052, "peak_mib": 649.61083984375, "base_mib": 94.35498046875, "joules": 427.87977148579205}
+{"task": "WISDM", "rule": "aligned", "seed": 1, "epoch": 1, "validation": 0.2904582917690277, "peak_mib": 649.61083984375, "base_mib": 94.35498046875, "joules": 432.1757863910743}

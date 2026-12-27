@@ -1,0 +1,19 @@
+{
+  "task": "SHD",
+  "seed": 3,
+  "rule": "full",
+  "epochs": 50,
+  "batch": 128,
+  "lr": 0.001,
+  "initial_sha256": "5701c6893509488a778ef20346413a891bec93284977173c5a4bc8f4106504b0",
+  "sizes": [
+    7356,
+    800,
+    2264
+  ],
+  "energy_hz": 20,
+  "screen": {
+    "epochs": 50,
+    "budget": "full"
+  }
+}

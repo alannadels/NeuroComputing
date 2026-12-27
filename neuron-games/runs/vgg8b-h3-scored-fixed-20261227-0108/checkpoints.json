@@ -1,0 +1,14 @@
+{
+  "fixed_fast": {
+    "correct": 9185,
+    "total": 10000
+  },
+  "scored_fixed": {
+    "correct": 9336,
+    "total": 10000
+  },
+  "fast": {
+    "correct": 9288,
+    "total": 10000
+  }
+}

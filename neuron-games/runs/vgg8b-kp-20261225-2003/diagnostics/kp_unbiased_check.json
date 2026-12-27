@@ -1,0 +1,278 @@
+{
+  "seed": 7,
+  "draws": 512,
+  "torch": "2.11.0+cu128",
+  "batch": 6,
+  "retained": [
+    2,
+    3,
+    3,
+    4,
+    4,
+    5,
+    6
+  ],
+  "device": "cpu",
+  "threads": 3,
+  "training_indices": [
+    16374,
+    23245,
+    48199,
+    8130,
+    38727,
+    4045,
+    9528,
+    12806,
+    25435,
+    25906,
+    24029,
+    40387,
+    38087,
+    20239,
+    27313,
+    22232,
+    38269,
+    47670,
+    27169,
+    37646,
+    29279,
+    47240,
+    43593,
+    32641,
+    24189,
+    49478,
+    41248,
+    29420,
+    22288,
+    47312,
+    49338,
+    10226,
+    25492,
+    13403,
+    25047,
+    27724,
+    34638,
+    17765,
+    25868,
+    6301,
+    17685,
+    20708,
+    24635,
+    26443,
+    83,
+    10131,
+    13213,
+    14906,
+    49895,
+    7346,
+    24203,
+    27589,
+    6871,
+    41429,
+    17301,
+    39245,
+    1243,
+    38435,
+    25338,
+    30890,
+    37663,
+    31182,
+    20620,
+    7242,
+    9069,
+    6895,
+    24584,
+    46667,
+    15921,
+    41799,
+    32497,
+    16829,
+    41777,
+    11728,
+    13328,
+    1535,
+    46101,
+    47094
+  ],
+  "calibration_batches": 12,
+  "model_feedback_sha256": "1317af1fc9f36bab1ec8d2570008410463aa6da35f063aa550cfc2190697a9cb",
+  "implementation_sha256": "04f6ad852eb431fa508f4d417e5741969cb653c62476038c6dfc546de42f6523",
+  "predictor_norms": [
+    0.8044440150260925,
+    0.44172003865242004,
+    0.4126310348510742,
+    0.2661195993423462,
+    0.2626851499080658,
+    0.2831570506095886,
+    0.3256087005138397
+  ],
+  "calibration": {
+    "step": 1,
+    "risk": [
+      151.59925842285156,
+      2423.9423828125,
+      3067.7138671875,
+      1509.02294921875,
+      2259.4853515625,
+      1301.7216796875,
+      185.32142639160156
+    ],
+    "c": [
+      603979776.0,
+      452984832.0,
+      905969664.0,
+      603979776.0,
+      150994944.0,
+      10485760.0,
+      61440.0
+    ],
+    "p": [
+      0.5482537163590896,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "price": 8.350481374440755e-07
+  },
+  "requested": [
+    0.7241268581795448,
+    0.95,
+    0.95,
+    0.95,
+    0.95,
+    0.95,
+    0.95
+  ],
+  "state": "initialization, fixed retained batch, fully audited maps fitted on disjoint images",
+  "note": "p is halfway between first calibration policy and uniform 0.90, to exercise all boundaries. Relative errors normalize by the same-prefix full KP gradient. RMS standard errors use the sample covariance trace divided by the draw count. linear2 has no stochastic gradient error.",
+  "layers": [
+    {
+      "layer": "conv1",
+      "hybrid": {
+        "relative_mean_error": 0.0351263932425462,
+        "relative_rms_se": 0.041402955510065835,
+        "relative_mse": 0.8771924779611288
+      },
+      "sparse": {
+        "relative_mean_error": 0.03888564393697272,
+        "relative_rms_se": 0.04364796918005082,
+        "relative_mse": 0.9750412974246957
+      },
+      "hybrid_to_sparse_squared_error": 0.8996464870544378
+    },
+    {
+      "layer": "conv2",
+      "hybrid": {
+        "relative_mean_error": 0.028428333764411916,
+        "relative_rms_se": 0.025594146208015117,
+        "relative_mse": 0.3355439937405379
+      },
+      "sparse": {
+        "relative_mean_error": 0.031020013198028603,
+        "relative_rms_se": 0.027392483109456307,
+        "relative_mse": 0.3843901361096507
+      },
+      "hybrid_to_sparse_squared_error": 0.8729256092170403
+    },
+    {
+      "layer": "conv3",
+      "hybrid": {
+        "relative_mean_error": 0.01998730054960284,
+        "relative_rms_se": 0.022211794519088418,
+        "relative_mse": 0.2525084020357036
+      },
+      "sparse": {
+        "relative_mean_error": 0.0225666706346906,
+        "relative_rms_se": 0.024217168612555427,
+        "relative_mse": 0.3001960662397028
+      },
+      "hybrid_to_sparse_squared_error": 0.8411449397011046
+    },
+    {
+      "layer": "conv4",
+      "hybrid": {
+        "relative_mean_error": 0.01925178408988812,
+        "relative_rms_se": 0.019452812084618895,
+        "relative_mse": 0.19373911106838557
+      },
+      "sparse": {
+        "relative_mean_error": 0.02559231121744277,
+        "relative_rms_se": 0.022011292639842923,
+        "relative_mse": 0.24823293527229692
+      },
+      "hybrid_to_sparse_squared_error": 0.7804730297205129
+    },
+    {
+      "layer": "conv5",
+      "hybrid": {
+        "relative_mean_error": 0.0220628253912023,
+        "relative_rms_se": 0.016570229397618323,
+        "relative_mse": 0.14079331693427652
+      },
+      "sparse": {
+        "relative_mean_error": 0.028256374920131087,
+        "relative_rms_se": 0.019305454520780918,
+        "relative_mse": 0.19124841616739055
+      },
+      "hybrid_to_sparse_squared_error": 0.7361803028530541
+    },
+    {
+      "layer": "conv6",
+      "hybrid": {
+        "relative_mean_error": 0.01554030286821594,
+        "relative_rms_se": 0.012722065819722917,
+        "relative_mse": 0.08294734091985194
+      },
+      "sparse": {
+        "relative_mean_error": 0.0222112256184351,
+        "relative_rms_se": 0.015761972805327224,
+        "relative_mse": 0.12744606955528512
+      },
+      "hybrid_to_sparse_squared_error": 0.6508426757238679
+    },
+    {
+      "layer": "linear1",
+      "hybrid": {
+        "relative_mean_error": 0.012048044768652674,
+        "relative_rms_se": 0.007859022237371033,
+        "relative_mse": 0.03170667718229606
+      },
+      "sparse": {
+        "relative_mean_error": 0.017785710981737982,
+        "relative_rms_se": 0.011216150879085143,
+        "relative_mse": 0.06460117423229354
+      },
+      "hybrid_to_sparse_squared_error": 0.4908065148829165
+    },
+    {
+      "layer": "linear2",
+      "hybrid": {
+        "relative_mean_error": 0.0,
+        "relative_rms_se": 0.0,
+        "relative_mse": 0.0
+      },
+      "sparse": {
+        "relative_mean_error": 0.0,
+        "relative_rms_se": 0.0,
+        "relative_mse": 0.0
+      },
+      "hybrid_to_sparse_squared_error": null
+    }
+  ],
+  "mask_equality": true,
+  "realized": [
+    0.7265625,
+    0.9479166666666666,
+    0.9537760416666666,
+    0.95556640625,
+    0.9443359375,
+    0.94765625,
+    0.9436848958333334
+  ],
+  "max_abs_frequency_z": 2.514432027526814,
+  "max_abs_pair_correlation": 0.12237769662677994,
+  "network_and_feedback_unchanged": true
+}

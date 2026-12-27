@@ -1,0 +1,21 @@
+{
+  "architecture": "ResNet",
+  "dataset": "cifar100",
+  "arm": "ng",
+  "seed": 6,
+  "epochs": 200,
+  "initial": "4fc4b8cfdf314e0dd32e357e3a8f42956bfd8650579faffbca529877f0cb29b3",
+  "ng_cache_dtype": "fp32",
+  "forward_macs": 555468800,
+  "first_macs": 1769472,
+  "batch": 128,
+  "lr": 0.1,
+  "momentum": 0.9,
+  "decay": 0.0001,
+  "torch": "2.11.0+cu128",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "test": 0.7502,
+  "kj": 227.6428000008722,
+  "peak_mib": 962.12353515625,
+  "mmac": 1221.751782531282
+}

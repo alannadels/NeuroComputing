@@ -1,0 +1,32 @@
+{
+  "seed": 7,
+  "batch": 32,
+  "epochs": 50,
+  "new": [
+    "v4",
+    "no_demand",
+    "no_credit",
+    "no_competition",
+    "v4_fixed",
+    "v4_shuffle",
+    "v4_sym",
+    "v4_sym_fixed"
+  ],
+  "prior": [
+    "bp",
+    "v1",
+    "kp_fixed",
+    "fixed_head",
+    "two_phase",
+    "v3"
+  ],
+  "sources": {
+    "v3_audit.py": "F3F7156DD0520C228D9B9D7A2601FF1612C815B702F6B39A8CE25448E0CBBEEA",
+    "v3_experiment.py": "F29529073273759EDB87E5E76ED549B71920B65D86BF4CA89E70B16D573C6EB4",
+    "v3_policy.py": "3FAC4DD130741CA9A0BDAB5B189345BA45D2DD8D65946C64D29EDA5299BA2C9B",
+    "v3_training.py": "B850C56EF539E65DFE92380C9F8366C41C3B7936BE1CFB628F8B9F7071508C89",
+    "v4_experiment.py": "8D21F0E1AE3014FB25B5E113E375226136DD6888687B2C2CF08062999C15C7A1",
+    "v4_policy.py": "168650A81B4819E96F4A0C37130D0975E7D502AEB932D1AA6D1367CB250401BA",
+    "v4_training.py": "41AD60B514573A4F1ADFC1BEC7DF334C26D89EBC93C7C9A3E97C47815E300B1B"
+  }
+}

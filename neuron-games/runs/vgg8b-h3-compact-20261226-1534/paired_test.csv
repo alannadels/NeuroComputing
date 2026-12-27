@@ -1,0 +1,7 @@
+optimized,control,optimized_only,control_only,difference_pp,lower_pp,upper_pp
+Optimized q=2,BP,231,257,-0.26,-0.693,0.173
+Optimized q=2,Fixed KP,308,225,0.83,0.378,1.282
+Optimized q=2,Original q=2,206,255,-0.49,-0.911,-0.069
+Optimized q=3,BP,232,259,-0.27,-0.704,0.164
+Optimized q=3,Fixed KP,305,223,0.82,0.37,1.27
+Optimized q=3,Original q=3,243,238,0.05,-0.38,0.48

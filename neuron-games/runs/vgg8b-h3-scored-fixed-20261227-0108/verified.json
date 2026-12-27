@@ -1,0 +1,23 @@
+{
+  "exact": true,
+  "steps": 12,
+  "counts": [
+    13,
+    13,
+    3,
+    13,
+    3,
+    13,
+    13,
+    13,
+    13,
+    13,
+    13,
+    3
+  ],
+  "parameters": 23,
+  "feedback": 7,
+  "errors": 0,
+  "gpu_sampler_cases": 256,
+  "source": "5B65D5DAC087FC1D4E3610948D043571EE6BAB155A33C107354677860115562F"
+}

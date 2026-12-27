@@ -1,0 +1,21 @@
+{
+  "data": "C:\\Temp\\neuro-shubh-2d8ffa5-audit\\neuron-games\\data\\raw\\WISDM",
+  "out": "window",
+  "seed": 1234,
+  "epochs": 100,
+  "split": "window",
+  "n_train": 26618,
+  "n_valid": 6655,
+  "widths": [
+    128,
+    256,
+    256
+  ],
+  "batch": 256,
+  "lr": 0.003,
+  "threshold": 0.5,
+  "decay": 0.9,
+  "triangle": 0.6,
+  "clip": 1.0,
+  "energy": "training and validation, 20 Hz NVML board power"
+}

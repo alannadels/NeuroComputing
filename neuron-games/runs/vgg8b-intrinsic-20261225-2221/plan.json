@@ -1,0 +1,26 @@
+{
+  "arms": [
+    "kp_scale",
+    "kp_memory",
+    "sym_scale",
+    "sym_memory",
+    "kp_trust",
+    "kp_game",
+    "kp_allocation",
+    "sym_replay",
+    "sym_trust",
+    "sym_game",
+    "bp_scale",
+    "bp_memory",
+    "bp_replay"
+  ],
+  "batch": 32,
+  "seed": 7,
+  "epochs": 50,
+  "source": {
+    "intrinsic.py": "99B39AE943B1602BBEB26BA5643A78C29B9248D0BCA23612CF836611C1D29F23",
+    "intrinsic_bids.py": "DB0CCA24E22B488D4C5AF0E56DA8675F39B9F5850D87BAE91A757FFFCD4AAEEF",
+    "intrinsic_matrix.py": "E670E15D6A616537835D3AEC21A892B5AC3A4B3A77B6FFE228953C27ED0A0C6C",
+    "intrinsic_trial.py": "3B5A96613052C00A64645A871AE1309115C7A34ECD96C662155FD507E1593237"
+  }
+}

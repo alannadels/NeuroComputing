@@ -1,0 +1,2 @@
+name,epochs,validation_pct,rolling_pct,test_pct,kj,pmac,peak_mib,sec,hit915
+b32_s7_local_kp,50,93.68,93.5067,93.43,111.40218670961859,6.071165539732384,508.51904296875,424.2280087964609,45

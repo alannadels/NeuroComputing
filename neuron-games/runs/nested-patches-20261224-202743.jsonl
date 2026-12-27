@@ -1,0 +1,12 @@
+{"n": 64, "method": "native", "reps": 601, "ms": 2.4980692186713616, "joules": 0.3450684970334069, "extra_mib": 221.62548828125, "max_relative_error": 1.2548425729619339e-05}
+{"n": 64, "method": "patches", "reps": 108, "ms": 13.930310193380272, "joules": 4.134390880855281, "extra_mib": 657.0, "max_relative_error": 1.2548425729619339e-05}
+{"n": 64, "method": "patches", "reps": 108, "ms": 13.959189816550523, "joules": 4.015212067966001, "extra_mib": 657.0, "max_relative_error": 1.2548425729619339e-05}
+{"n": 64, "method": "native", "reps": 598, "ms": 2.511080267237979, "joules": 0.7455090166928096, "extra_mib": 221.62548828125, "max_relative_error": 1.2548425729619339e-05}
+{"n": 96, "method": "native", "reps": 411, "ms": 3.6574153302105965, "joules": 1.1353026626370128, "extra_mib": 329.62548828125, "max_relative_error": 1.543385224067606e-05}
+{"n": 96, "method": "patches", "reps": 72, "ms": 20.985211103430224, "joules": 6.378884605462231, "extra_mib": 981.0, "max_relative_error": 1.543385224067606e-05}
+{"n": 96, "method": "patches", "reps": 72, "ms": 20.94757221897857, "joules": 6.097793080926812, "extra_mib": 981.0, "max_relative_error": 1.543385224067606e-05}
+{"n": 96, "method": "native", "reps": 411, "ms": 3.650626521149691, "joules": 1.105315734301536, "extra_mib": 329.62548828125, "max_relative_error": 1.543385224067606e-05}
+{"n": 128, "method": "native", "reps": 311, "ms": 4.823709002597155, "joules": 1.50951397634722, "extra_mib": 437.62548828125, "max_relative_error": 1.7742029740475118e-05}
+{"n": 128, "method": "patches", "reps": 54, "ms": 27.828094445996815, "joules": 8.515882163656762, "extra_mib": 1305.0, "max_relative_error": 1.7742029740475118e-05}
+{"n": 128, "method": "patches", "reps": 54, "ms": 27.841057404185886, "joules": 8.212732367340694, "extra_mib": 1305.0, "max_relative_error": 1.7742029740475118e-05}
+{"n": 128, "method": "native", "reps": 309, "ms": 4.855749191276271, "joules": 1.4753186279859005, "extra_mib": 437.62548828125, "max_relative_error": 1.7742029740475118e-05}

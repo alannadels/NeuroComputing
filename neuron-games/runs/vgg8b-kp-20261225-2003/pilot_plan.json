@@ -1,0 +1,42 @@
+{
+  "screen": [
+    "32/align",
+    "32/weight",
+    "32/both",
+    "32/bp_norm",
+    "32/adaptive",
+    "32/initial",
+    "128/kp",
+    "128/bp",
+    "32/hybrid",
+    "32/sparse",
+    "32/replace"
+  ],
+  "full": [
+    "32/align",
+    "32/weight",
+    "32/both",
+    "32/bp_norm",
+    "32/adaptive",
+    "32/initial",
+    "32/hybrid",
+    "32/sparse",
+    "32/replace",
+    "128/kp",
+    "128/bp",
+    "32/sym",
+    "32/dense"
+  ],
+  "prior": {
+    "kp": {
+      "folder": "neuron-games\\runs\\vgg8b-v3-20261225-150811\\fixed_head",
+      "result_sha256": "D4FE82AA888BE16D43F027CBB03EF0705F4E4FDFA9A1A4F24AFE199D27A7DF90"
+    },
+    "bp": {
+      "folder": "neuron-games\\runs\\vgg8b-v1-ablations-20261225-132003\\b32_s7_bp",
+      "result_sha256": "A67114143C87BE97456F4C4348793D0C6918B7677512FE3402C0D5B74EC35764"
+    }
+  },
+  "seed": 7,
+  "epochs": 50
+}

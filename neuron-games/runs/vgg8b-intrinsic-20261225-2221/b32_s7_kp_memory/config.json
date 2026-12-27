@@ -1,0 +1,31 @@
+{
+  "seed": 7,
+  "arch": "vgg",
+  "ds": "cifar10",
+  "lr": 0.1,
+  "mom": 0.9,
+  "warm": 0,
+  "epochs": 50,
+  "init": "independent",
+  "decay": 0.0001,
+  "scale": false,
+  "mode": "current",
+  "batch": 32,
+  "shared": 0,
+  "reward": "power",
+  "native": true,
+  "arm": "kp_memory",
+  "horizon": 50,
+  "confirm": true,
+  "probe_interval": 36,
+  "probe_width": 32,
+  "source": {
+    "intrinsic": "99B39AE943B1602BBEB26BA5643A78C29B9248D0BCA23612CF836611C1D29F23",
+    "intrinsic_trial": "3B5A96613052C00A64645A871AE1309115C7A34ECD96C662155FD507E1593237",
+    "kp_clocks": "C6509305D482C56DF4588376810E72E573C679FCC10B88F50431BC8AE38EBB6E"
+  },
+  "initial": "b77c8aaf94376eea3455c7b6a57147ecada009a21edc176c33c9e7877180ec0a",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "torch": "2.11.0+cu128",
+  "forward": 949364736
+}

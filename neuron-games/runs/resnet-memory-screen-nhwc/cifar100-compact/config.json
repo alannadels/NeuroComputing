@@ -1,0 +1,16 @@
+{
+  "architecture": "ResNet",
+  "dataset": "cifar100",
+  "arm": "ng",
+  "seed": 1,
+  "epochs": 2,
+  "initial": "18aaa573175d28bef850cd6f279a74eb8d48f471ef7289126f829200a755e453",
+  "forward_macs": 555468800,
+  "first_macs": 1769472,
+  "batch": 128,
+  "lr": 0.1,
+  "momentum": 0.9,
+  "decay": 0.0001,
+  "torch": "2.11.0+cu128",
+  "gpu": "NVIDIA GeForce RTX 5080"
+}

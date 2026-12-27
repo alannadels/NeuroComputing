@@ -1,0 +1,19 @@
+{
+  "dataset": "SHD",
+  "rule": "three_factor",
+  "seed": 2,
+  "epochs": 150,
+  "batch_size": 128,
+  "hidden": 128,
+  "optimizer": "Adam",
+  "lr": 0.001,
+  "split_sizes": [
+    7356,
+    800,
+    2264
+  ],
+  "device": "cuda:0",
+  "decay": 0.9048374180359595,
+  "threshold": 1,
+  "torch_version": "2.11.0+cu128"
+}

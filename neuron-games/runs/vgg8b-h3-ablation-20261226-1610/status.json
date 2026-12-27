@@ -1,0 +1,33 @@
+{
+  "updated": "2026-12-26T18:31:50",
+  "pid": 3424,
+  "child": null,
+  "stage": "complete",
+  "arm": "all",
+  "finished": [
+    "s7_bp32",
+    "s7_h3_kp",
+    "s7_bp16",
+    "s7_random_kp",
+    "s7_h3_sym",
+    "s7_fixed_sym",
+    "s7_fixed_kp",
+    "s7_dense_kp",
+    "s8_bp32",
+    "s8_h3_sym",
+    "s8_h3_kp",
+    "s8_random_kp",
+    "s8_fixed_kp",
+    "s8_fixed_sym",
+    "s8_dense_kp",
+    "s8_bp16",
+    "s9_bp32",
+    "s9_dense_kp",
+    "s9_fixed_sym",
+    "s9_fixed_kp",
+    "s9_h3_kp",
+    "s9_random_kp",
+    "s9_h3_sym",
+    "s9_bp16"
+  ]
+}

@@ -1,0 +1,8 @@
+{"epoch": 1, "train_acc": 0.1675700855424748, "val_acc": 0.039708029197080295, "cumulative_train_val_j": 946.5401477812278, "cumulative_train_val_s": 13.899702900089324}
+{"epoch": 2, "train_acc": 0.25146099771322095, "val_acc": 0.03708029197080292, "cumulative_train_val_j": 1890.0241556843855, "cumulative_train_val_s": 27.448543000034988}
+{"epoch": 3, "train_acc": 0.2934276276784958, "val_acc": 0.034160583941605836, "cumulative_train_val_j": 2835.172498607715, "cumulative_train_val_s": 40.957840899936855}
+{"epoch": 4, "train_acc": 0.31633776573219274, "val_acc": 0.04145985401459854, "cumulative_train_val_j": 3755.4204844712176, "cumulative_train_val_s": 54.12497360026464}
+{"epoch": 5, "train_acc": 0.3303125264673499, "val_acc": 0.04175182481751825, "cumulative_train_val_j": 4681.110288213057, "cumulative_train_val_s": 67.33901729993522}
+{"epoch": 6, "train_acc": 0.3422545947319387, "val_acc": 0.043503649635036494, "cumulative_train_val_j": 5605.073924227744, "cumulative_train_val_s": 80.4828595998697}
+{"epoch": 7, "train_acc": 0.3491572795799102, "val_acc": 0.048467153284671535, "cumulative_train_val_j": 6533.192220731533, "cumulative_train_val_s": 93.63303470006213}
+{"epoch": 8, "train_acc": 0.3561023121876853, "val_acc": 0.04817518248175182, "cumulative_train_val_j": 7609.205901671182, "cumulative_train_val_s": 108.67292870022357}

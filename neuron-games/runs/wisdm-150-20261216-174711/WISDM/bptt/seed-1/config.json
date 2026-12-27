@@ -1,0 +1,28 @@
+{
+  "dataset": "WISDM",
+  "rule": "bptt",
+  "seed": 1,
+  "epochs": 150,
+  "batch_size": 128,
+  "hidden": 128,
+  "optimizer": "Adam",
+  "lr": 0.001,
+  "split_sizes": [
+    23614,
+    3425,
+    6234
+  ],
+  "device": "cuda:0",
+  "decay": 0.9048374180359595,
+  "threshold": 1,
+  "torch_version": "2.11.0+cu128",
+  "checkpoint_epochs": [
+    30,
+    60,
+    90,
+    120,
+    150
+  ],
+  "energy_method": "sampled_board_power",
+  "energy_sample_hz": 20
+}

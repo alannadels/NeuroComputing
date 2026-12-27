@@ -1,0 +1,8 @@
+{
+  "best_epoch": 1,
+  "best_val": 0.0,
+  "test": 0.0,
+  "train_val_j": null,
+  "test_j": null,
+  "train_val_s": 0.5970288999378681
+}

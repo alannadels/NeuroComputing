@@ -1,0 +1,19 @@
+{
+  "arm": "capped_beta_small",
+  "seed": 4,
+  "epochs": 50,
+  "batch": 128,
+  "initial": "0eb58cc827b1649870715b84fc4feb1f8e7b5c5529ad784bbebf83ae4372f2a1",
+  "fixed": null,
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "torch": "2.11.0+cu128",
+  "forward": 949364736,
+  "first": 3538944,
+  "lr": 0.1,
+  "momentum": 0.9,
+  "kp_decay": 0.0001,
+  "precision": "fp32",
+  "mode": "small",
+  "normalization": "per 128 scheduled images",
+  "decay": 0.0001
+}

@@ -1,0 +1,66 @@
+{
+  "config": {
+    "seed": 7,
+    "arch": "vgg",
+    "ds": "cifar10",
+    "lr": 0.1,
+    "mom": 0.9,
+    "warm": 0,
+    "epochs": 5,
+    "init": "independent",
+    "decay": 0.0001,
+    "scale": false,
+    "mode": "current",
+    "batch": 32,
+    "shared": 0,
+    "reward": "power",
+    "native": true,
+    "arm": "replace",
+    "horizon": 50,
+    "confirm": false,
+    "rates": [
+      0.0001,
+      0.0001
+    ],
+    "source": {
+      "kp_clocks": "C6509305D482C56DF4588376810E72E573C679FCC10B88F50431BC8AE38EBB6E",
+      "kp_trial": "33F26E04B155BF656EA5CB6F8C6184A101E15A54679EF946D396EBE5DECEF3F5",
+      "kp_predictor": "59073567AF63D327CC3C0BD0494B9EEBD7DC2691825FB3A257F248E4F38808AA"
+    }
+  },
+  "final": {
+    "epoch": 5,
+    "steps": 1407,
+    "lr": 0.09842915805643156,
+    "val": 0.3064,
+    "rolling": 0.33486666666666665,
+    "kj": 6.765173728219056,
+    "sec": 32.73228910099715,
+    "mib": 358.0009765625,
+    "pmac": 0.305212864519168,
+    "extra_macs": -17306771775488,
+    "order": "1ad0827f9e50139b2369bed5e6472055c83db2a0da1318250377d4135f32fbb7",
+    "rows": [
+      11.57640369580668,
+      13.3909026297086,
+      13.751954513148544,
+      13.797441364605543,
+      13.808813077469793,
+      14.232409381663112,
+      31.982942430703623
+    ],
+    "predictor": {
+      "audit_rows": 0,
+      "eligible_rows": 0,
+      "audit_rate": 0.0,
+      "residual_ratio": null,
+      "omitted_macs": 86563750166528,
+      "extra_macs": -86527355905024,
+      "predictor_macs": 36394261504,
+      "heads": 7
+    }
+  },
+  "hit": null,
+  "test": null,
+  "best": 0.33486666666666665
+}

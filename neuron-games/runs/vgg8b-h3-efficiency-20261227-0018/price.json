@@ -1,0 +1,31 @@
+{
+  "batch": 32,
+  "gpu": "RTX 5080",
+  "profile_sha256": "f0b81a1c84ecb1a04ef1704e7efb2b8e944f48c0947ee8e0f09362559caa89d0",
+  "fit": {
+    "intercept_J": 0.719312474751349,
+    "linear_J": 0.0404868809151137,
+    "quadratic_J": -0.000414806394707638,
+    "gamma": 0.48777302837385855,
+    "rmse_J": 0.023038873721953547,
+    "observations": 18
+  },
+  "ascending": {
+    "intercept_J": 0.6766454807677299,
+    "linear_J": 0.0434432073452531,
+    "quadratic_J": -0.00046625810826691187,
+    "gamma": 0.523096684358867,
+    "rmse_J": 0.013918318242501582,
+    "observations": 9
+  },
+  "descending": {
+    "intercept_J": 0.7619794687349696,
+    "linear_J": 0.03753055448497423,
+    "quadratic_J": -0.0003633546811483637,
+    "gamma": 0.4488768836402876,
+    "rmse_J": 0.020722148291399522,
+    "observations": 9
+  },
+  "rule": "1 + gamma * (1 - mean(p_h3)); normalize the variable cost per row at full load",
+  "tail": "apply the same dimensionless utilization curve to the 8-row tail"
+}

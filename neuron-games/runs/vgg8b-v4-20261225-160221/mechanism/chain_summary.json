@@ -1,0 +1,53 @@
+{
+  "uniform": {
+    "per_layer_relative_mse": [
+      1.990146227672753,
+      1.7926729059315858,
+      1.8970735050832959,
+      1.8666742675344554
+    ],
+    "mean_relative_mse": 1.8866417265555226,
+    "gain_vs_uniform": 0.0,
+    "mean_cosine": 0.5245301094443372,
+    "paired_batch_bootstrap": [
+      0.0,
+      0.0
+    ],
+    "lower_summed_error_batches": 0,
+    "median_gain_on_summed_error": 0.0
+  },
+  "history": {
+    "per_layer_relative_mse": [
+      1.2372318995357887,
+      1.10460622216033,
+      1.1801429288871454,
+      1.1745995980519521
+    ],
+    "mean_relative_mse": 1.1741451621588042,
+    "gain_vs_uniform": 0.3776533479398534,
+    "mean_cosine": 0.652752051280307,
+    "paired_batch_bootstrap": [
+      0.2932880726805939,
+      0.4339038993889922
+    ],
+    "lower_summed_error_batches": 23,
+    "median_gain_on_summed_error": 0.3981394022101983
+  },
+  "current": {
+    "per_layer_relative_mse": [
+      0.9305788231692268,
+      0.8519317863647319,
+      0.9261918686241324,
+      0.9106181169791717
+    ],
+    "mean_relative_mse": 0.9048301487843157,
+    "gain_vs_uniform": 0.5204017084704889,
+    "mean_cosine": 0.6989745107324173,
+    "paired_batch_bootstrap": [
+      0.4917465006644094,
+      0.5472935249432843
+    ],
+    "lower_summed_error_batches": 24,
+    "median_gain_on_summed_error": 0.48925717967042925
+  }
+}

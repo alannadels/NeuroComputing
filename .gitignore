@@ -11,6 +11,17 @@ baselines/data/
 !**/results/.gitkeep
 snn-surrogate-baseline/runs/
 
+# Keep raw training data, weights and local launcher state out of Git.
+neuron-games/data/SSC/
+neuron-games/runs/**/*.pt
+neuron-games/runs/**/*.pth
+neuron-games/runs/**/*.pid
+neuron-games/runs/**/*pid.txt
+neuron-games/runs/**/*.log
+neuron-games/runs/**/*.err
+neuron-games/runs/**/source.zip
+neuron-games/runs/**/source/
+
 # Local virtualenvs (per sub-project)
 **/.venv/
 

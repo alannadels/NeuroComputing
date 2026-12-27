@@ -1,0 +1,50 @@
+{
+  "arch": "vgg",
+  "ds": "cifar10",
+  "native": true,
+  "seed": 7,
+  "batch": 32,
+  "epochs": 50,
+  "lr": 0.1,
+  "mom": 0.9,
+  "mode": "kp",
+  "decay": 0.0001,
+  "init": "independent",
+  "arm": "h1a",
+  "horizon": 50,
+  "confirm": true,
+  "probe_interval": 36,
+  "probe_width": 2048,
+  "history": 0.92,
+  "admission": "B*S/(B*S+N)",
+  "gain": "retained_mean",
+  "reentry": "discount missed pairs toward full",
+  "source": {
+    "emergent": "828EE605D63190726AE34F5AE1CD121ABD640C4901D0D325B63ED526E4BCF6EC",
+    "h1a": "C02BE4BDB3120E633434B7B1B0E197CEF08A8D317E7F460DDA8FE788AEDE6E4A",
+    "h1a_trial": "FC9BB1D0F126D6B83E5027845A377CA364C550A66E26C7306330309F97A8ACC7",
+    "kp_clocks": "C6509305D482C56DF4588376810E72E573C679FCC10B88F50431BC8AE38EBB6E"
+  },
+  "costs": [
+    305528832.0,
+    452984832.0,
+    452984832.0,
+    452984832.0,
+    188743680.0,
+    39845888.0,
+    2117632.0
+  ],
+  "bytes": [
+    667648.0,
+    2359296.0,
+    589824.0,
+    1179648.0,
+    360448.0,
+    90112.0,
+    17408.0
+  ],
+  "initial": "b77c8aaf94376eea3455c7b6a57147ecada009a21edc176c33c9e7877180ec0a",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "torch": "2.11.0+cu128",
+  "forward": 949364736
+}

@@ -1,0 +1,16 @@
+{
+  "model": "VGG8B",
+  "dataset": "CIFAR-10",
+  "batch": 32,
+  "epochs": 50,
+  "source": "vgg8b-h3-ablation-20261226-1610",
+  "fixed_first": 16,
+  "fixed_plan": "At 16 of 32 and 4 of 8 use all three original seeds to test the stronger reference. Energy is measured, never assumed equal. If needed, use measured energy alone to bracket the original H3 mean (82.315 kJ). Report each arm.",
+  "seed_order": [
+    7,
+    8,
+    9
+  ],
+  "candidate": "Pilot new joint rule at seed 7. Evaluate separately from H3. Keep q=3, KP and full classifier. Decide follow-ups using mechanism diagnostics and validation only, no test tuning.",
+  "scope": "Exploratory post-H3 comparison on previously seen seeds. Each new run starts fresh. No early stopping or checkpoint selection."
+}

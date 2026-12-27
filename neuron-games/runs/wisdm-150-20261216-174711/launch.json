@@ -1,0 +1,5 @@
+{
+  "args": "-u source/run_grid.py --data C:/Temp/neuro-shubh-2d8ffa5-audit/neuron-games/data/raw --out . --datasets WISDM --wisdm-epochs 150 --checkpoint-epochs 30 60 90 120 150 --energy-method sampled-power",
+  "started": "2026-12-16T17:47:11.7212370-08:00",
+  "pid": 92632
+}

@@ -1,0 +1,23 @@
+{
+  "seed": 4,
+  "arch": "vgg",
+  "ds": "cifar10",
+  "lr": 0.1,
+  "mom": 0.9,
+  "warm": 0,
+  "epochs": 50,
+  "init": "independent",
+  "decay": 0.0001,
+  "scale": false,
+  "mode": "marginal",
+  "batch": 256,
+  "shared": 0,
+  "reward": "power",
+  "native": true,
+  "initial": "0eb58cc827b1649870715b84fc4feb1f8e7b5c5529ad784bbebf83ae4372f2a1",
+  "forward": 949364736,
+  "first": 3538944,
+  "torch": "2.11.0+cu128",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "confirm": true
+}

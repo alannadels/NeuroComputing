@@ -1,0 +1,17 @@
+{
+  "task": "WISDM",
+  "seed": 2,
+  "rule": "bptt",
+  "epochs": 100,
+  "batch": 256,
+  "lr": 0.003,
+  "initial_sha256": "69ee7e6ef96183cb91d582cb7e1918f6985e319e4102262f63a3509bd9d9edc9",
+  "sizes": [
+    26618,
+    6655
+  ],
+  "energy_hz": 20,
+  "parallel_traces": false,
+  "controller": false,
+  "diversity": false
+}

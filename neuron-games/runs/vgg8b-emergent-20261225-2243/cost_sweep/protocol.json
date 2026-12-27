@@ -1,0 +1,24 @@
+{
+  "prices": [
+    2,
+    4,
+    8,
+    16
+  ],
+  "horizon": 50,
+  "epochs": 5,
+  "seed": 7,
+  "batch": 32,
+  "limits": {
+    "kj": 11.025439170421233,
+    "pmac": 0.6400249344,
+    "mib": 492.84228515625
+  },
+  "selection": "Max mean validation on epochs 3 to 5 below all three limits, ties by energy then price",
+  "hashes": {
+    "emergent": "828EE605D63190726AE34F5AE1CD121ABD640C4901D0D325B63ED526E4BCF6EC",
+    "emergent_trial": "6BE38B13137FC10921989A776809A30DD8C0081D0A93E6C2A140D3DFECDCCBB9",
+    "emergent_sweep": "DA8E6EB732FC57FF95DC0418AB3816E27F4073C1A70A7A564A01229CA765A683",
+    "kp_clocks": "C6509305D482C56DF4588376810E72E573C679FCC10B88F50431BC8AE38EBB6E"
+  }
+}
