@@ -1,5 +1,6 @@
 """Reusable local learning operators. All saved examples use batch dimension zero."""
 import math
+import operator
 import torch
 from torch import nn
 from torch.nn import functional as F
@@ -38,7 +39,10 @@ class Residual(Sequence):
 
     def forward(self, x, batch):
         main, skip = self.ops
-        return main.forward(x, batch) + skip.forward(x, batch)
+        y, z = main.forward(x, batch), skip.forward(x, batch)
+        if y.shape != z.shape:
+            raise ValueError("Residual addition requires equal shapes")
+        return y + z
 
     def learn(self, signal, batch):
         main, skip = self.ops
@@ -149,7 +153,8 @@ class Flatten(Op):
 
 
 class Mean(Op):
-    def __init__(self, temporal=False, sqrt=False):
+    def __init__(self, temporal=False, sqrt=False, *, keepdim=False):
+        self.keepdim = keepdim
         self.temporal, self.sqrt = temporal, sqrt
 
     def forward(self, x, batch):
@@ -157,12 +162,16 @@ class Mean(Op):
         count = math.prod(x.shape[i] for i in dims)
         scale = math.sqrt(count) if self.sqrt else count
         batch.saved.append((x.shape[1:], scale))
+        if not self.temporal and not self.sqrt:
+            return x.mean(dims, keepdim=self.keepdim)
         return x.sum(dims) / scale
 
     def learn(self, signal, batch):
         shape, scale = batch.saved.pop()
         if signal is None:
             return None
+        if self.keepdim:
+            return signal.expand(batch.n, *shape) / scale
         view = signal[:, None] if self.temporal else signal[:, :, None, None]
         return view.expand(batch.n, *shape) / scale
 
@@ -220,3 +229,118 @@ class LIF(Op):
             dense_update(self.recurrent, drive, rec)
         if self.transport and batch.game.mode != "direct":
             return drive @ batch.game.feedback[self.layer.weight]
+
+
+def _unary(node, layer, first):
+    """Match only operations with a defined local return."""
+    def arg(name, pos, default):
+        return node.kwargs.get(name, node.args[pos] if len(node.args) > pos else default)
+
+    target = node.target
+    if isinstance(layer, nn.Conv2d):
+        if layer.padding_mode != "zeros" or isinstance(layer.padding, str):
+            raise ValueError("Expected a convolution with numeric zero padding")
+        return Affine(layer, first=first)
+    if isinstance(layer, nn.Linear):
+        return Affine(layer)
+    if isinstance(layer, (nn.BatchNorm1d, nn.BatchNorm2d)):
+        return Normalize(layer)
+    if isinstance(layer, (nn.ReLU, nn.ReLU6)) or target in (torch.relu, F.relu, F.relu6, "relu"):
+        return Gate(isinstance(layer, nn.ReLU6) or target is F.relu6)
+    if isinstance(layer, nn.MaxPool2d) and not layer.return_indices:
+        return MaxPool(layer)
+    if isinstance(layer, nn.Identity):
+        return Sequence()
+    if isinstance(layer, nn.Flatten) or target in ("flatten", torch.flatten):
+        start = layer.start_dim if layer else arg("start_dim", 1, 0)
+        end = layer.end_dim if layer else arg("end_dim", 2, -1)
+        if (start, end) == (1, -1):
+            return Flatten()
+    if isinstance(layer, nn.AdaptiveAvgPool2d) and layer.output_size in (1, (1, 1)):
+        return Mean(keepdim=True)
+    if target in ("mean", torch.mean):
+        dims = arg("dim", 1, None)
+        keep = arg("keepdim", 2, False)
+        if (dims in ((2, 3), (-2, -1), [2, 3], [-2, -1])
+                and node.kwargs.get("dtype") is None and node.kwargs.get("out") is None):
+            return Mean(keepdim=keep)
+    raise ValueError(f"Unsupported operation for local learning: {node.format_node()}")
+
+
+@torch.no_grad()
+def discover(model):
+    """Trace once, then use the original layers with explicit local learning.
+
+    The first classifier Linear anchors the split. Its preceding spatial
+    reduction and flatten belong to the head. Only disjoint residual paths
+    are accepted. Replaying shared subgraphs would corrupt saved state.
+    """
+    nodes = list(torch.fx.symbolic_trace(model).graph.nodes)
+    inputs = [n for n in nodes if n.op == "placeholder"]
+    if len(inputs) != 1 or not isinstance(nodes[-1].args[0], torch.fx.Node):
+        raise ValueError("Expected a single input and a single logits tensor")
+    source, = inputs
+    output = nodes[-1].args[0]
+    modules = {n: model.get_submodule(n.target) for n in nodes if n.op == "call_module"}
+    first = next((n for n, m in modules.items() if isinstance(m, nn.Conv2d)), None)
+    linear = next((n for n, m in modules.items() if isinstance(m, nn.Linear)), None)
+    if first is None or linear is None:
+        raise ValueError("Expected a convolutional trunk and a linear classifier")
+
+    index = {node: i for i, node in enumerate(nodes)}
+    ancestors = {source: {source}}
+    ops, weights = {}, set()
+    for node in nodes[1:-1]:
+        parents = node.all_input_nodes
+        if node.op in ("call_method", "call_function") and node.target in (operator.add, torch.add, "add"):
+            if (len(parents) != 2 or node.kwargs.get("alpha", 1) != 1
+                    or node.kwargs.get("out") is not None or len(node.args) > 2):
+                raise ValueError("Expected an unscaled addition of two distinct branches")
+        elif len(parents) == 1 and node.op in ("call_module", "call_function", "call_method"):
+            layer = modules.get(node)
+            ops[node] = _unary(node, layer, node is first)
+            if layer is not None:
+                for param in layer.parameters(recurse=False):
+                    if param in weights:
+                        raise ValueError("Repeated use of a trainable layer needs gradient accumulation")
+                    weights.add(param)
+            inplace = getattr(layer, "inplace", False) or node.kwargs.get("inplace", False)
+            if node.target in (F.relu, F.relu6) and len(node.args) > 1:
+                inplace = node.args[1]
+            if inplace and len(parents[0].users) > 1:
+                raise ValueError("In-place mutation of a branched tensor is unsupported")
+        else:
+            raise ValueError(f"Unsupported data dependency: {node.format_node()}")
+        ancestors[node] = {node}.union(*(ancestors[p] for p in parents))
+
+    cut = linear.all_input_nodes[0]
+    while isinstance(ops.get(cut), (Flatten, Mean)):
+        cut = cut.all_input_nodes[0]
+    if first not in ancestors[cut] or any(
+            isinstance(m, nn.Conv2d) and n not in ancestors[cut] for n, m in modules.items()):
+        raise ValueError("Could not separate the convolutional trunk from the dense head")
+
+    visited = set()
+
+    def segment(start, end):
+        sequence = []
+        while end is not start:
+            if end in visited or start not in ancestors[end]:
+                raise ValueError("Expected a sequence or disjoint additive residual branches")
+            visited.add(end)
+            if end in ops:
+                sequence.append(ops[end])
+                end, = end.all_input_nodes
+            else:
+                a, b = end.all_input_nodes
+                fork = max(ancestors[a] & ancestors[b], key=index.get)
+                if first not in ancestors[fork]:
+                    raise ValueError("A branch before the first convolution requires input credit")
+                sequence.append(Residual(segment(fork, a), segment(fork, b)))
+                end = fork
+        return Sequence(*reversed(sequence))
+
+    trunk, head = segment(source, cut), segment(cut, output)
+    if visited != set(nodes[1:-1]):
+        raise ValueError("The forward contains unused operations")
+    return trunk, head

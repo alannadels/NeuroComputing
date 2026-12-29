@@ -9,7 +9,7 @@ from torch import nn
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ng_continuous.shared_credit import SharedCredit, apply_rows, inject, ordered_draw, projection
 from ng_continuous.engine import NeuronGames
-from ng_continuous.operators import Affine, Flatten, Gate, LIF, Mean, Normalize, Sequence
+from ng_continuous.operators import Affine, Flatten, Gate, LIF, Mean, Normalize, Residual, Sequence
 
 
 def check_draw():
@@ -93,6 +93,66 @@ def check_temporal_operators():
             raise AssertionError("Invalid LIF drive")
 
 
+class AdditiveFixture(nn.Module):
+    """Small shape-preserving branches exercise joins and both head forms."""
+    def __init__(self, pool):
+        super().__init__()
+        self.first = nn.Conv2d(2, 4, 1)
+        self.conv = nn.Conv2d(4, 4, 3, padding=1, groups=2)
+        self.bn = nn.BatchNorm2d(4)
+        self.skip = nn.Conv2d(4, 4, 1)
+        self.pool = nn.AdaptiveAvgPool2d(1) if pool else None
+        self.linear = nn.Linear(4, 3)
+
+    def forward(self, x):
+        x = self.first(x)
+        x = self.bn(self.conv(x)) + self.skip(x)
+        x = torch.relu(x) + x
+        x = self.pool(x).flatten(1) if self.pool else x.mean((2, 3))
+        return self.linear(x)
+
+
+def check_discovery():
+    for pool in (False, True):
+        net = AdditiveFixture(pool)
+        ref, native = deepcopy(net), deepcopy(net)
+        trunk = Sequence(Affine(ref.first, first=True),
+                         Residual(Sequence(Affine(ref.conv), Normalize(ref.bn)), Affine(ref.skip)),
+                         Residual(Gate()))
+        explicit = SharedCredit(ref, trunk, Sequence(Mean(), Affine(ref.linear)), seed=9)
+        automatic = SharedCredit(net, seed=9)
+        optimizers = [torch.optim.SGD(m.parameters(), lr=.03, momentum=.9) for m in (net, ref)]
+        for n in (7, 3):
+            x = torch.randn(n, 2, 6, 6, requires_grad=True)
+            y = torch.arange(n) % 3
+            native.load_state_dict(net.state_dict())
+            with torch.no_grad():
+                expected = native(x)
+                delta = [b - w for w, b in automatic.feedback.items()]
+            out, k = automatic.step(optimizers[0], x, y)
+            other, count = explicit.step(optimizers[1], x, y)
+            if out.requires_grad or k != count or x.grad is not None:
+                raise AssertionError("Unexpected graph or sample count")
+            torch.testing.assert_close(out, expected)
+            torch.testing.assert_close(out, other)
+            torch.testing.assert_close(net.bn.running_mean, native.bn.running_mean)
+            torch.testing.assert_close(net.bn.running_var, native.bn.running_var)
+            torch.testing.assert_close(net.bn.num_batches_tracked, native.bn.num_batches_tracked)
+            torch.testing.assert_close(automatic.rng.get_state(), explicit.rng.get_state())
+            for w, v in zip(net.parameters(), ref.parameters(), strict=True):
+                torch.testing.assert_close(w.grad, v.grad)
+                torch.testing.assert_close(w, v)
+            for gap, (w, b) in zip(delta, automatic.feedback.items(), strict=True):
+                torch.testing.assert_close(b - w, gap * (1 - automatic.decay))
+
+    for bad in (nn.Sigmoid(), nn.Flatten(0)):
+        try:
+            SharedCredit(nn.Sequential(nn.Conv2d(2, 4, 1), bad, nn.Flatten(), nn.Linear(4, 3)))
+        except ValueError:
+            continue
+        raise AssertionError("An unsupported operation was silently accepted")
+
+
 if __name__ == "__main__":
     torch.set_num_threads(1)
     torch.manual_seed(0)
@@ -100,4 +160,5 @@ if __name__ == "__main__":
     check_projection()
     check_composition()
     check_temporal_operators()
-    print("PASS cubic sampling, injection, projected weight and KP returns, forward and temporal drives.")
+    check_discovery()
+    print("PASS FX discovery, KP updates, cubic sampling, injection, projected weight and KP returns, forward and temporal drives.")

@@ -1,4 +1,4 @@
-"""Explicit block composition. No tracing or autograd."""
+"""Local KP updates without an autograd graph."""
 import math
 import torch
 from torch.nn import functional as F
@@ -57,24 +57,30 @@ class NeuronGames:
     def step(self, optimizer, x, labels):
         optimizer.zero_grad(set_to_none=True)
         result = self.gradients(x, labels)
-        if self.mode == "kp":
-            # Mirror the actual optimizer displacement, including momentum.
-            for w in self.feedback:
-                w.mul_(1 - self.decay)
-            # Plain momentum SGD exposes the exact displacement without a model copy.
-            fast = type(optimizer) is torch.optim.SGD and all(
-                group["momentum"] > 0 and not group["nesterov"] and not group["differentiable"]
-                for group in optimizer.param_groups)
-            if fast:
-                rates = {p: group["lr"] for group in optimizer.param_groups for p in group["params"]}
-            else:
-                before = [w.clone() for w in self.feedback]
-        optimizer.step()
-        if self.mode == "kp":
-            if fast:
-                for w, b in self.feedback.items():
-                    b.mul_(1 - self.decay).add_(optimizer.state[w]["momentum_buffer"], alpha=-rates[w])
-            else:
-                for (w, b), old in zip(self.feedback.items(), before):
-                    b.mul_(1 - self.decay).add_(w - old)
+        self.advance(optimizer)
         return result
+
+    @torch.no_grad()
+    def advance(self, optimizer):
+        """Apply an already computed drive once, mirroring the displacement."""
+        if self.mode != "kp" or not self.feedback:
+            optimizer.step()
+            return
+        weights, feedback = list(self.feedback), list(self.feedback.values())
+        groups = optimizer.param_groups
+        fast = (type(optimizer) is torch.optim.SGD and len(groups) == 1
+                and groups[0]["momentum"] > 0 and not groups[0]["nesterov"]
+                and not groups[0]["differentiable"])
+        if fast:
+            torch._foreach_mul_(feedback, 1 - self.decay)
+            torch._foreach_mul_(weights, 1 - self.decay)
+            optimizer.step()
+            buffers = [optimizer.state[w]["momentum_buffer"] for w in weights]
+            torch._foreach_add_(feedback, buffers, alpha=-groups[0]["lr"])
+        else:
+            for w in weights:
+                w.mul_(1 - self.decay)
+            before = [w.clone() for w in weights]
+            optimizer.step()
+            for w, b, old in zip(weights, feedback, before):
+                b.mul_(1 - self.decay).add_(w - old)

@@ -4,14 +4,26 @@ This change isolates the learning rule from model construction and training prot
 
 ## How to use it
 
-Supply the existing model and two operator sequences that share its layers. The trunk produces batch-first features. The dense classification head maps them to logits. Place a flattening or pooling operation in the head when the trunk should receive spatial credit. Each call to `game.step` executes one learning update. Use `game.gradients` by itself for a diagnostic without an optimizer step.
+Put a supported PyTorch CNN in training mode on its final device and construct the game once. Use a plain momentum SGD optimizer on the same model parameters, with no extra weight decay. The game computes the mean softmax cross-entropy learning signal from logits and integer labels.
 
 ```python
 from ng_continuous.shared_credit import SharedCredit
 
-game = SharedCredit(model, trunk, head, seed=seed)
-logits, selected = game.step(optimizer, inputs, labels)
+model.train()
+game = SharedCredit(model, seed=seed)
+for inputs, labels in loader:
+    logits, selected = game.step(optimizer, inputs, labels)
 ```
+
+Each step performs one forward, local learning pass and optimizer update under `torch.no_grad()`. Use `game.gradients(inputs, labels)` alone to inspect the drives stored in `.grad`. Follow it with `game.advance(optimizer)` to apply that update once. Calling `step` after `gradients` would run the model and sample again.
+
+## What runs automatically
+
+[Discovery](ng_continuous/operators.py) uses [PyTorch FX](https://docs.pytorch.org/docs/stable/fx.html) once to identify operations and their dependencies. It builds the local operator sequences using the model's original layer objects. The training loop executes those sequences, retaining state needed for local learning. There is no per-step symbolic trace, autograd graph or call to `loss.backward()`.
+
+The first linear layer anchors the classifier. Its preceding flatten and global spatial mean, when present, belong to the dense head. The same rule identifies the feature tensor before that head on all three CNNs tested. Addition joins independently evaluated paths and sends learning credit to each branch. The automatic path supports batch-first, single-input classification with standard Conv2d including groups, affine BatchNorm, ReLU and ReLU6, MaxPool2d, identity, spatial mean or adaptive average pooling to 1×1, flattening after the batch axis, linear layers and equal-shape additive residuals.
+
+Use a static, traceable forward. Arbitrary functional layers, tied parameters, dynamic control flow, custom forward hooks and general branching are outside the supported contract. Check numerical agreement before adding a new model family. The explicit `SharedCredit(model, trunk, head, seed=seed)` API remains available. Spiking sequences still require explicit operators.
 
 [The operators](ng_continuous/operators.py) implement forward calculation, saved state, local parameter drives and credit transport. [The engine](ng_continuous/engine.py) handles supervised error and Kolen–Pollack feedback. For the reference optimizer use momentum SGD with no additional weight decay. Each mirrored pair receives the same displacement and multiplicative decay. The engine also supports dense symmetric feedback and applicable direct feedback. Convolutional and temporal LIF operators use this same interface. Temporal eligibility has its own dynamics. Shared-credit training has only been tested on a convolutional trunk.
 
@@ -31,13 +43,13 @@ From the repository root, use a Python environment with PyTorch.
 python -B scripts/check_shared_credit.py
 ```
 
-The [CPU test](scripts/check_shared_credit.py) checks systematic inclusion, inverse weighting, projection extremes, grouped correlations, KP returns, forward agreement and finite drives for convolutional and dense temporal operators. It uses synthetic tensors.
+The [CPU test](scripts/check_shared_credit.py) checks discovery, systematic inclusion, inverse weighting, projection extremes, grouped correlations, KP returns, forward agreement and finite drives for convolutional and dense temporal operators. It uses synthetic tensors. The grouped momentum update applies the same multiplicative decay and SGD displacement to each mirrored pair as the reference pilot.
 
 ## Evidence and limits
 
 One exploratory ResNet-18 CIFAR-10 pilot reached 94% trailing-three validation at 124.16 kJ versus BP at 145.50 kJ. Final test accuracy was 93.76% versus 93.49%. The pilot took 11.61% longer and used 14.08% more peak memory. Both scored fixed KP controls used less energy over 50 epochs and missed the validation target. They used compact credit. A matched fixed-count arm with shared credit is needed to isolate the value of adaptive participation. The 13-of-32 counts are ablations only.
 
-These results predate this extraction. They give no evidence of a shared-credit SNN win or multi-seed superiority. No training programs, model definitions, datasets, weights or run archives are included.
+These historical results predate the automatic path. The discovery test reproduced logits, source draws and probabilities on 12 synthetic comparisons covering three CNNs, 10 and 100 output classes, and batches of 8 and 32. Relative parameter-drive differences stayed below 0.0001. These checks cannot establish a shared-credit SNN win or multi-seed superiority. No training programs, model definitions, datasets, weights or run archives are included.
 
 ## Research record
 

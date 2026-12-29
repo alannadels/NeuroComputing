@@ -1,8 +1,4 @@
-"""Shared-credit H3 over a pair of universal operator sequences.
-
-The caller supplies the trunk, dense head and training seed. The first axis
-indexes examples. The adapter owns topology, including the trunk/head cut.
-"""
+"""Shared-credit H3 with automatic discovery or explicit universal operators."""
 from copy import deepcopy
 from functools import partial
 
@@ -10,7 +6,7 @@ import torch
 from torch import nn
 
 from .engine import Batch, NeuronGames
-from .operators import Affine, Sequence
+from .operators import Affine, Sequence, discover
 
 
 def ordered_draw(scores, offset):
@@ -69,7 +65,11 @@ def _learn_conv(op, drive, batch):
 class SharedCredit(NeuronGames):
     """Use gradients() for inspection or inherited step() for a KP update."""
 
-    def __init__(self, model, trunk, head, *, seed):
+    def __init__(self, model, trunk=None, head=None, *, seed=0):
+        if trunk is None and head is None:
+            trunk, head = discover(model)
+        elif trunk is None or head is None:
+            raise ValueError("Provide both trunk and head or omit both")
         # Give this instance private operators without copying the model weights.
         layers = {id(m): m for m in model.modules()}
         blocks = deepcopy(Sequence(trunk, head), layers)
