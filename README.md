@@ -1,8 +1,9 @@
 # haag-mukhopadhyay-cddm
 
-**[Start here for Neuron Games and adaptive H3](NEURON_GAMES_HANDOFF.md)** on
-`ng/continuous-neuron-games`. The handoff covers the learning rule, the
-fixed-count ablation, verified results, setup and next experiments.
+**[Start here for Neuron Games and shared-credit H3](NEURON_GAMES_HANDOFF.md)** on
+`ng/shared-credit-h3`. The handoff links the [CNN/SNN operator map](docs/shared_credit/UNIFIED_OPERATORS.md),
+[dataset and architecture inventory](docs/shared_credit/DATASETS_AND_MODELS.md),
+[research references](docs/shared_credit/REFERENCES.md) and paired experiment records.
 
 Workspace repo for the **Mukhopadhyay CDDM** research effort.
 
