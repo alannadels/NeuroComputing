@@ -7,13 +7,21 @@ This change isolates the learning rule from model construction and training prot
 Put a supported PyTorch CNN in training mode on its final device and construct the game once. Use a plain momentum SGD optimizer on the same model parameters, with no extra weight decay. The game computes the mean softmax cross-entropy learning signal from logits and integer labels.
 
 ```python
+import torch
+from ng_continuous.models import MobileNetV2, resnet18, vgg8b
 from ng_continuous.shared_credit import SharedCredit
 
-model.train()
+build = resnet18  # or vgg8b or MobileNetV2
+model = build(num_classes=10).to(device).train()
+optimizer = torch.optim.SGD(model.parameters(), lr=0.1, momentum=0.9)
 game = SharedCredit(model, seed=seed)
 for inputs, labels in loader:
-    logits, selected = game.step(optimizer, inputs, labels)
+    logits, selected = game.step(optimizer, inputs.to(device), labels.to(device))
 ```
+
+The optional [CIFAR models](ng_continuous/models.py) use PyTorch and torchvision. Each accepts 32 × 32 RGB images. Set `num_classes=100` for CIFAR-100. The same models work with ordinary PyTorch training. They contain no learning code, architecture adapters or device transfers. The example assumes `device`, `seed` and `loader` are defined.
+
+The builders preserve the experiment layouts and checkpoint names. VGG8B is a flat sequential network. ResNet-18 uses a 3 × 3 stride-one stem without an initial max-pool. MobileNetV2 keeps 32 × 32 through the first 24-channel bottleneck and averages the feature maps before `fc`.
 
 Each step performs one forward, local learning pass and optimizer update under `torch.no_grad()`. Use `game.gradients(inputs, labels)` alone to inspect the drives stored in `.grad`. Follow it with `game.advance(optimizer)` to apply that update once. Calling `step` after `gradients` would run the model and sample again.
 
@@ -33,7 +41,7 @@ Use a static, traceable forward. Arbitrary functional layers, tied parameters, d
 2. Draw a single uniform shift on the cumulative probabilities in ascending score order. The expected number of source messages is $\sum_i p_i$. Apply inverse inclusion weighting once at the boundary. Keep the full batch axis so normalization and residual paths can redistribute credit. There is no controller, fixed count, minimum or epoch switch.
 3. At each trunk convolution, form a matrix $A$ with one basis row per selected example and one normalized indicator for the omitted group when present. For activations $X$ and current drive $D$, correlate $AX$ with $AD$ and expand the KP return with $A^\top$. This preserves the group mean separately at every channel and spatial site. The cost is one extra convolution row for a nonempty omitted group. Variation around its mean is discarded. The resulting update can be biased.
 
-[The implementation](ng_continuous/shared_credit.py) uses the same draw across the trunk. It preserves the dense head and treats grouped convolutions through their operator parameters. Models with unsupported operations need adapters and numerical checks.
+[The implementation](ng_continuous/shared_credit.py) uses the same draw across the trunk. It preserves the dense head and treats grouped convolutions through their operator parameters. An unsupported operation requires a new local operator and numerical checks before automatic discovery can use it.
 
 ## Verify without training
 
@@ -43,13 +51,17 @@ From the repository root, use a Python environment with PyTorch.
 python -B scripts/check_shared_credit.py
 ```
 
+With torchvision installed, run `python -B scripts/check_shared_credit.py --models` to include all three CIFAR models with 10 and 100 outputs. This compares the discovered forward and BatchNorm buffers with native PyTorch, verifies forward MACs against the experiment records and checks a synthetic KP update. It requires no downloads or GPU.
+
 The [CPU test](scripts/check_shared_credit.py) checks discovery, systematic inclusion, inverse weighting, projection extremes, grouped correlations, KP returns, forward agreement and finite drives for convolutional and dense temporal operators. It uses synthetic tensors. The grouped momentum update applies the same multiplicative decay and SGD displacement to each mirrored pair as the reference pilot.
 
 ## Evidence and limits
 
 One exploratory ResNet-18 CIFAR-10 pilot reached 94% trailing-three validation at 124.16 kJ versus BP at 145.50 kJ. Final test accuracy was 93.76% versus 93.49%. The pilot took 11.61% longer and used 14.08% more peak memory. Both scored fixed KP controls used less energy over 50 epochs and missed the validation target. They used compact credit. A matched fixed-count arm with shared credit is needed to isolate the value of adaptive participation. The 13-of-32 counts are ablations only.
 
-These historical results predate the automatic path. The discovery test reproduced logits, source draws and probabilities on 12 synthetic comparisons covering three CNNs, 10 and 100 output classes, and batches of 8 and 32. Relative parameter-drive differences stayed below 0.0001. These checks cannot establish a shared-credit SNN win or multi-seed superiority. No training programs, model definitions, datasets, weights or run archives are included.
+A repeat with automatic discovery on the same seed (301) reached the 94% rolling validation target at epoch 49 using 120.37 kJ. Over 50 epochs it used 122.66 kJ and scored 93.24% on the test set. The archived BP run scored 93.49%. Training energy excludes evaluation and checkpointing. These runs share one seed.
+
+The discovery test reproduced logits, source draws and probabilities on 12 synthetic comparisons covering three CNNs, 10 and 100 output classes, and batches of 8 and 32. Relative parameter-drive differences stayed below 0.0001. These checks cannot establish a shared-credit SNN win or multi-seed superiority. Training programs, datasets, weights and run archives remain outside this extraction.
 
 ## Research record
 

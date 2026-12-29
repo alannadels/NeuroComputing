@@ -1,4 +1,5 @@
 """Synthetic operator checks. Requires PyTorch, no data or training."""
+import argparse
 from copy import deepcopy
 from pathlib import Path
 import sys
@@ -153,7 +154,51 @@ def check_discovery():
         raise AssertionError("An unsupported operation was silently accepted")
 
 
+def check_models():
+    from ng_continuous.models import MobileNetV2, resnet18, vgg8b
+
+    # Archived forward MACs per image guard against silent stride or stem changes.
+    cases = ((vgg8b, 7, (949364736, 949456896)),
+             (resnet18, 20, (555422720, 555468800)),
+             (MobileNetV2, 52, (87976448, 88091648)))
+    for build, pairs, costs in cases:
+        for classes, macs in zip((10, 100), costs, strict=True):
+            model = build(num_classes=classes).train()
+            x = torch.randn(4, 3, 32, 32, requires_grad=True)
+            labels = torch.arange(4) * (classes // 4)
+            with torch.no_grad():
+                native = deepcopy(model)
+                products = []
+
+                def count_macs(layer, inputs, output):
+                    products.append(output.numel() * layer.weight[0].numel())
+
+                for layer in native.modules():
+                    if isinstance(layer, (nn.Conv2d, nn.Linear)):
+                        layer.register_forward_hook(count_macs)
+                expected = native(x)
+                if sum(products) != len(x) * macs:
+                    raise AssertionError(f"Changed CIFAR architecture for {build.__name__}")
+            game = SharedCredit(model, seed=301)
+            optimizer = torch.optim.SGD(model.parameters(), lr=.01, momentum=.9)
+            logits, count = game.step(optimizer, x, labels)
+            if logits.shape != (len(x), classes) or logits.requires_grad or x.grad is not None:
+                raise AssertionError(f"Invalid output or autograd state for {build.__name__}")
+            if len(game.feedback) != pairs or not 0 <= count <= len(x):
+                raise AssertionError(f"Missing KP weights or invalid draw for {build.__name__}")
+            torch.testing.assert_close(logits, expected)
+            for a, b in zip(model.buffers(), native.buffers(), strict=True):
+                torch.testing.assert_close(a, b)
+            for name, weight in model.named_parameters():
+                if weight.grad is None or not torch.isfinite(weight.grad).all():
+                    raise AssertionError(f"Missing or nonfinite drive for {build.__name__}.{name}")
+            print(f"PASS {build.__name__}, {classes} classes, {pairs} KP pairs")
+
+
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--models", action="store_true", help="Also check all three CIFAR models (requires torchvision)")
+    args = parser.parse_args()
     torch.set_num_threads(1)
     torch.manual_seed(0)
     check_draw()
@@ -162,3 +207,5 @@ if __name__ == "__main__":
     check_temporal_operators()
     check_discovery()
     print("PASS FX discovery, KP updates, cubic sampling, injection, projected weight and KP returns, forward and temporal drives.")
+    if args.models:
+        check_models()
